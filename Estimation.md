@@ -1,0 +1,105 @@
+# Estimation
+
+## Case–control sampling
+
+The partial-likelihood for a relational event model factors over
+events, with each factor a ratio between the firing dyad's rate
+and the sum of rates over the risk set at that moment. The
+*case–control* approximation replaces the full risk set sum with
+an unbiased Horvitz–Thompson estimate that uses `n_controls`
+sampled non-firing dyads per case:
+
+```r
+cc <- sample_non_events(event_log,
+                         n_controls = 1,
+                         scope = "all",
+                         mode = "one")
+```
+
+`scope` selects which non-firing dyads form the candidate pool
+(`"all"`, `"appearance"`, or `"citation"`); `mode` selects the
+sampling design (`"one"` matched-set or `"two"` permuted).
+
+## The no-intercept binomial-GLM recipe
+
+For `n_controls = 1` the estimator is a no-intercept binomial GLM
+on case-minus-control differences, which is asymptotically
+equivalent to the case–control partial likelihood for matched
+1:1 designs:
+
+```r
+feat <- compute_endogenous_features(cc,
+  stats = c("reciprocity_count", "transitivity_count"))
+# ... build differences, fit glm(family = "binomial", offset = 0, ...).
+```
+
+For `n_controls > 1` the estimator is a stratified Cox model via
+`survival::coxph`, which is exactly `survival::clogit`'s internal
+machinery. The stratum is the matched set; AIC values are
+comparable across specifications that share a case–control draw.
+
+## `compare_models()`
+
+A single call evaluates a list of candidate specifications on the
+same case–control sample and returns a tidy AIC table:
+
+```r
+data(classroom_events)
+compare_models(
+  classroom_events,
+  models = list(
+    count       = c("reciprocity_count", "transitivity_count"),
+    continuous  = c("reciprocity_time_recent",
+                    "transitivity_time_recent"),
+    interrupted = c("reciprocity_time_recent_interrupted",
+                    "transitivity_time_recent_interrupted")),
+  n_controls = 3,
+  seed       = 11)
+```
+
+| Argument | Meaning |
+|---|---|
+| `event_log` | data frame with `sender`, `receiver`, `time` |
+| `models` | named list of character vectors of stat names |
+| `n_controls` | controls per case (`1`: GLM; `>1`: stratified Cox) |
+| `scope`, `mode` | passed to `sample_non_events()` |
+| `random_effects` | `"sender"` or `"receiver"` — see below |
+| `half_life` | required when any spec uses an exp-decay stat |
+| `seed` | for the shared case–control draw |
+
+Returned columns: `model`, `n_terms`, `n_obs`, `log_lik`, `AIC`,
+`delta_AIC`; the winning spec has `delta_AIC = 0`. Rows are
+sorted by AIC.
+
+## Actor random effects
+
+`compare_models()` accepts `random_effects = "sender"` or
+`"receiver"` (requires `n_controls > 1`). Internally this injects
+a Gamma `survival::frailty()` term on the requested actor axis
+into the stratified Cox fit, matching the convention in
+Juozaitienė & Wit (2024).
+
+Without an actor-heterogeneity correction the count statistics
+absorb sender/receiver activity differences themselves, so a
+specification that should encode *"how recently did this dyad
+fire?"* reduces to *"how active is this sender?"*. The frailty
+term restores the intended interpretation; on Classroom it
+flips the AIC ranking from count-best to continuous-best, recovering
+Table 3 of the paper. See [Real-data analysis](Real-data-analysis)
+for the numbers.
+
+Two-axis frailty (sender *and* receiver simultaneously) is not
+yet supported: `survival::coxph` caps a fit at one *sparse*
+frailty term and the dense-penalty path segfaults on small
+stratified designs. A future release may dispatch to `coxme::coxme`
+or `mgcv::gam` for that case.
+
+## Beyond AIC: coefficient inspection
+
+`compare_models()` reports summary statistics. To inspect the
+coefficients of one chosen specification, draw the case–control
+sample once and fit `survival::coxph` or `glm` directly. For
+smooth functions of timing statistics (the paper's preferred
+parametrisation), use `pspline(stat, df = 4)` terms inside
+`coxph`; the Manufacturing smooth-effect curves in
+[Real-data analysis](Real-data-analysis) are produced this way.
