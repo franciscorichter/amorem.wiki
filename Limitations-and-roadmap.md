@@ -28,9 +28,13 @@ in their domain.
 
 The interrupted *count*, *binary*, and *exp-decay* variants of
 the triadic closure family (paper $t^{(1i)} \ldots t^{(8bii)}$ in
-their entirety) and the ordered variants of cyclic / sending
-balance / receiving balance are not yet supported. The timing
-variants of those remaining specifications are the ones
+their entirety) are not yet supported. The ordered variants of
+the cyclic, sending-balance, and receiving-balance families are
+available in the *post-hoc* engine
+(`compute_endogenous_features()`) but the simulator inner loop
+only generates the transitivity-ordered variant; generative
+support for the other three families is a roadmap item. The
+timing variants of those remaining specifications are the ones
 empirically selected by Table 3 of the paper and they are already
 in place.
 
@@ -71,9 +75,11 @@ still take the pure-R path and remain a roadmap item.
 
 ## Near-term roadmap
 
-1. The remaining gaps from Table 3 of Juozaitienė & Wit (2024)
-   (ordered cyclic / balance; full interrupted count / binary /
-   exp-decay families for the triadic closure stats).
+1. Simulator-side support for the ordered cyclic / sending-balance /
+   receiving-balance variants (post-hoc support already landed);
+   the remaining gaps from Table 3 of Juozaitienė & Wit (2024)
+   (full interrupted count / binary / exp-decay families for the
+   triadic closure stats).
 2. A full-likelihood path for $\beta_g$.
 3. A dyad-time-grid covariate API.
 4. C++ coverage for the timing / exp-decay / ordered / interrupted
