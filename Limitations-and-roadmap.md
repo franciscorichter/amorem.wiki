@@ -24,19 +24,16 @@ bipartite REMs are less standardised than for one-mode networks;
 users should verify that the statistic they request is meaningful
 in their domain.
 
-### Remaining catalogue gaps
+### Simulator coverage is one step behind the post-hoc engine
 
-The interrupted *count*, *binary*, and *exp-decay* variants of
-the triadic closure family (paper $t^{(1i)} \ldots t^{(8bii)}$ in
-their entirety) are not yet supported. The ordered variants of
-the cyclic, sending-balance, and receiving-balance families are
-available in the *post-hoc* engine
-(`compute_endogenous_features()`) but the simulator inner loop
-only generates the transitivity-ordered variant; generative
-support for the other three families is a roadmap item. The
-timing variants of those remaining specifications are the ones
-empirically selected by Table 3 of the paper and they are already
-in place.
+The 12 newest `*_interrupted` count / binary / exp-decay variants
+of the triadic closure families (transitivity, cyclic, sending
+balance, receiving balance) are available via
+`compute_endogenous_features()` but are not yet wired into the
+simulator's inner loop; simulating from a model that includes
+them is therefore not yet possible. The variants used to identify
+the paper's Table 3 specifications (the timing variants) are all
+in place for both engines.
 
 ### No global-effect inference
 
@@ -75,11 +72,9 @@ still take the pure-R path and remain a roadmap item.
 
 ## Near-term roadmap
 
-1. Simulator-side support for the ordered cyclic / sending-balance /
-   receiving-balance variants (post-hoc support already landed);
-   the remaining gaps from Table 3 of Juozaitienė & Wit (2024)
-   (full interrupted count / binary / exp-decay families for the
-   triadic closure stats).
+1. Simulator-side generation for the 12 new `*_interrupted` count /
+   binary / exp-decay variants of the triadic closure families
+   (post-hoc support is already in place).
 2. A full-likelihood path for $\beta_g$.
 3. A dyad-time-grid covariate API.
 4. C++ coverage for the timing / exp-decay / ordered / interrupted
