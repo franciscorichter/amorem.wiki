@@ -25,7 +25,10 @@
   - `compare_models_global()` for global covariate effects
     (`global_smooth` / `global_cyclic` / `global_time`) via the
     time-shifted partial likelihood of Lembo et al. (2025).
-- **Diagnostics**: `martingale_residuals()` for case-control fits.
+- **Diagnostics**: `martingale_residuals()` (pointwise) plus the
+  cumulative-residual GOF family `gof_univariate()` /
+  `gof_multivariate()` / `gof_global()` / `gof_auxiliary()`
+  following Boschi & Wit (2025).
 - **Preprocessing**: `transform_recency()` for bounded recency
   weights.
 - **Bundled datasets**: three real-world REM datasets ship as
@@ -91,3 +94,6 @@ shrinkage splines, or switch to `mgcv::bam` for stability.
   `compare_models_global()` (#70).
 - `transform_recency()` bounded recency-kernel helper (#71).
 - `martingale_residuals()` goodness-of-fit diagnostic (#72).
+- Cumulative martingale residual GOF tests of Boschi & Wit (2025):
+  `gof_univariate()` / `gof_multivariate()` / `gof_global()` /
+  `gof_auxiliary()` (#73).

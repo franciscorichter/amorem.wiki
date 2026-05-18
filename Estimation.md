@@ -204,7 +204,51 @@ For pre-existing `coxph(pspline(...))` workflows, the Manufacturing
 smooth-effect curves in
 [Real-data analysis](Real-data-analysis) show the equivalent.
 
-## Goodness-of-fit: martingale residuals
+## Goodness-of-fit: cumulative martingale residual tests
+
+`amore` implements the four GOF tests of
+[Boschi & Wit (2025)](https://doi.org/10.1007/s11222-025-10751-2)
+on the cumulative martingale residual process `G[γ̂, u]`. After
+normalisation, `Ŵ[γ̂, u] = Ĵ^{-1/2} · n^{-1/2} · G[γ̂, u]` converges
+to a standard (multivariate) Brownian bridge under correct
+specification.
+
+```r
+m <- c(reciprocity_count  = "linear",
+       transitivity_count = "linear")
+
+# Per-covariate FLE test (Kolmogorov-Smirnov p-value, closed form).
+gof_univariate(classroom_events, m, "reciprocity_count", seed = 11)
+
+# Omnibus test across all covariates (Cauchy combination, eq. 19).
+gof_global(classroom_events, m, seed = 11)
+
+# Multivariate test for a smooth/RE covariate (BB-simulated p-value).
+gof_multivariate(classroom_events,
+  model = c(reciprocity_count = "linear"),
+  covariate = "reciprocity_time_recent",
+  k_basis = 5, n_sim = 1000, seed = 11)
+
+# Test an auxiliary statistic not in the model formulation.
+gof_auxiliary(classroom_events,
+  model = c(reciprocity_count = "linear"),
+  auxiliary = "transitivity_count", n_sim = 1000, seed = 11)
+```
+
+| Function | Statistic | p-value computation |
+|---|---|---|
+| `gof_univariate` | `T_x = sup_u \|Ŵ[u]\|` | exact KS series (eq. 15) |
+| `gof_multivariate` | `T_ψ = sup_u \|\|Ŵ[u]\|\|²` | `n_sim` simulated q-dim Brownian bridges |
+| `gof_global` | `T_o = mean tan(π(½−P_l))` | `½ − arctan(T_o)/π` (Liu & Xie 2020) |
+| `gof_auxiliary` | `T_φ = sup_u \|G[u]\|/√n` | `n_sim` standard-normal multipliers |
+
+These tests are complementary to the AIC-based selection performed by
+`compare_models*()`: AIC ranks competing fits, GOF tests check that
+the ranked-best fit is actually adequate. Rejecting the global test
+warrants inspecting the per-component tests to localise the
+misspecification.
+
+## Goodness-of-fit: martingale residuals (pointwise)
 
 `martingale_residuals(event_log, model, ...)` returns per-observation
 residuals from a one-control-per-case partial-likelihood fit:

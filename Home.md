@@ -23,6 +23,12 @@ literature:
   residual baseline hazard), identified through a time-shifted
   partial likelihood. Implementation follows
   [Lembo, Juozaitienė, Vinciotti & Wit (2025, JRSS-C)](https://doi.org/10.1093/jrsssc/qlaf058).
+- **Goodness-of-fit testing** via the cumulative martingale residual
+  process: univariate Kolmogorov-Smirnov tests for FLE covariates,
+  multivariate Brownian-bridge sup-norm tests for smooth/RE
+  effects, an omnibus Cauchy-combination test, and a test for
+  auxiliary statistics not in the model formulation. Implementation
+  follows [Boschi & Wit (2025, Stat & Comp 36:4)](https://doi.org/10.1007/s11222-025-10751-2).
 
 Both engines share the same case–control inference machinery. The
 simulator and the post-hoc feature engine emit row-for-row identical
@@ -72,7 +78,9 @@ this on every release.
   - `compare_models_global()` — time-shifted partial likelihood
     for global covariate effects (`global_smooth`, `global_cyclic`,
     `global_time`), following Lembo et al. (2025).
-- **Diagnostics**: `martingale_residuals()` for case-control fits.
+- **Diagnostics**: `martingale_residuals()` for case-control fits;
+  `gof_univariate()` / `gof_multivariate()` / `gof_global()` /
+  `gof_auxiliary()` for the formal GOF tests of Boschi & Wit (2025).
 - **Preprocessing**: `transform_recency()` for bounded recency
   weights `exp(-δ / 2m)`.
 - **Tests**: 3,000+ assertions, including a row-for-row parity
@@ -88,3 +96,5 @@ this on every release.
   Non-Linear Effects*. arXiv:2509.05289.
 - Lembo M., Juozaitienė R., Vinciotti V., Wit E.C. (2025).
   *Relational Event Models with Global Covariates*. JRSS-C.
+- Boschi M., Wit E.C. (2025). *Goodness of fit in relational event
+  models*. Statistics and Computing 36(4).
