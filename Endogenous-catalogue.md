@@ -44,8 +44,7 @@ only at the moment; simulator-side generation is a roadmap item.
 | Receiving balance | `receiving_balance_binary`, `receiving_balance_count`, `receiving_balance_binary_ordered`, `receiving_balance_count_ordered`, `receiving_balance_exp_decay`, `receiving_balance_exp_decay_ordered`, `receiving_balance_time_recent`, `receiving_balance_time_first`, `receiving_balance_time_recent_ordered`, `receiving_balance_time_first_ordered`, `receiving_balance_time_recent_interrupted`, `receiving_balance_time_first_interrupted`, `receiving_balance_count_interrupted`†, `receiving_balance_binary_interrupted`†, `receiving_balance_exp_decay_interrupted`† |
 
 † Post-hoc only at the moment; the simulator's inner loop does not
-yet generate from these variants (see
-[Limitations and roadmap](Limitations-and-roadmap)).
+yet generate from these variants.
 
 ## Bipartite support
 
@@ -57,17 +56,3 @@ overlapping sender / receiver sets for every closure-family
 statistic and are cross-validated on bipartite seeds by the
 parity test suite.
 
-## C++ inner loop
-
-`compute_endogenous_features()` dispatches automatically to a C++
-implementation when every requested statistic is in the supported
-subset: all count and binary closure variants, the three per-actor
-statistics, and `recency`. The fast path is roughly 100× faster
-than pure R on the Manufacturing dataset; timing, exp-decay,
-ordered, and interrupted variants still take the pure-R path.
-
-```r
-amore::cpp_supported_stats()
-```
-
-returns the supported subset programmatically.

@@ -9,4 +9,3 @@
 - [Validation experiments](Validation-experiments)
 - [Datasets](Datasets)
 - [Real-data analysis](Real-data-analysis)
-- [Limitations and roadmap](Limitations-and-roadmap)

@@ -69,10 +69,8 @@ A $5 \times 6 \times 2$ wall-clock sweep on a Mac Studio
 ⁺ one-off JIT cold start; τ-leap stabilises at ~30× faster than
 Gillespie by $n_\text{actors} = 100$.
 
-The post-hoc `compute_endogenous_features()` engine has its own
-C++ inner loop covering the count / binary / per-actor subset;
-it drops the Manufacturing-scale workload from ~89 s in pure R
-to under one second.
+The post-hoc `compute_endogenous_features()` engine drops the
+Manufacturing-scale workload to under one second.
 
 Driver: `benchmark.R` (run with `Rscript benchmark.R FULL` for
 the full grid).

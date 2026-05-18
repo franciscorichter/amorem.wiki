@@ -56,8 +56,6 @@ this on every release.
 8. **[Real-data analysis](Real-data-analysis)** — continuous vs
    interrupted timing, actor random effects (one- and two-axis),
    smooth effect curves.
-9. **[Limitations and roadmap](Limitations-and-roadmap)** —
-   what works, what is open, and what is next.
 
 ## At a glance
 
@@ -66,8 +64,8 @@ this on every release.
 - **Hyperedge simulator**: `simulate_hyperedge_events()` — multi-
   actor meetings with subset-repetition covariates.
 - **Feature engines**:
-  - `compute_endogenous_features()` — dyadic, with a C++ inner
-    loop covering the full 68-statistic catalogue.
+  - `compute_endogenous_features()` — dyadic, covering the full
+    68-statistic catalogue.
   - `compute_hyperedge_features()` — hyperedge-native subset
     repetition + delegated dyadic stats.
 - **Model comparison**:
