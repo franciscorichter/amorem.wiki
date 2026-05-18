@@ -4,7 +4,7 @@ An R package for the end-to-end relational event modelling workflow:
 simulation, case–control sampling, endogenous feature engineering,
 model selection, and inference.
 
-`amore` covers two complementary lines in the relational-event
+`amore` covers three complementary lines in the relational-event
 literature:
 
 - **Dyadic REMs** with timing/closure variants and actor-heterogeneity
@@ -18,6 +18,11 @@ literature:
   effects (time-varying, non-linear, and joint TVNLE via tensor
   product bases). Implementation follows
   [Boschi, Lerner & Wit (2025)](https://arxiv.org/abs/2509.05289).
+- **Global covariate effects** that vary in time but are constant
+  across all interacting pairs (temperature, time-of-day, the
+  residual baseline hazard), identified through a time-shifted
+  partial likelihood. Implementation follows
+  [Lembo, Juozaitienė, Vinciotti & Wit (2025, JRSS-C)](https://doi.org/10.1093/jrsssc/qlaf058).
 
 Both engines share the same case–control inference machinery. The
 simulator and the post-hoc feature engine emit row-for-row identical
@@ -64,7 +69,13 @@ this on every release.
     (`survival::coxph` for one axis, `coxme::coxme` for two).
   - `compare_models_smooth()` — GAM with linear / TVE / NLE /
     TVNLE effect choices per stat.
-- **Tests**: 2,975+ assertions, including a row-for-row parity
+  - `compare_models_global()` — time-shifted partial likelihood
+    for global covariate effects (`global_smooth`, `global_cyclic`,
+    `global_time`), following Lembo et al. (2025).
+- **Diagnostics**: `martingale_residuals()` for case-control fits.
+- **Preprocessing**: `transform_recency()` for bounded recency
+  weights `exp(-δ / 2m)`.
+- **Tests**: 3,000+ assertions, including a row-for-row parity
   suite between the dyadic simulator and the post-hoc engine.
 
 ## References
@@ -75,3 +86,5 @@ this on every release.
 - Boschi M., Lerner J., Wit E.C. (2025). *Beyond Linearity and
   Time-Homogeneity: Relational Hyper Event Models with Time-Varying
   Non-Linear Effects*. arXiv:2509.05289.
+- Lembo M., Juozaitienė R., Vinciotti V., Wit E.C. (2025).
+  *Relational Event Models with Global Covariates*. JRSS-C.

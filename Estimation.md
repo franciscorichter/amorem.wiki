@@ -135,6 +135,63 @@ degenerate logistic likelihood from Boschi et al. equation 8. AIC
 values are directly comparable across specs because every fit
 shares the same case-control sample.
 
+## `compare_models_global()`: global covariate effects
+
+A *global* covariate varies in time but is constant across all
+interacting pairs at any given instant — temperature, time-of-day,
+the residual baseline hazard `g_0(t)`. Standard case-control
+partial likelihood structurally cannot identify a global effect
+because it cancels in the focal-vs-control rate ratio (both pairs
+are evaluated at the same time). The fix of
+[Lembo, Juozaitienė, Vinciotti & Wit (2025)](https://doi.org/10.1093/jrsssc/qlaf058)
+is a random per-dyad time shift `H_sr ~ Exp(rate)`, so the focal
+event and the sampled non-event are evaluated at *different* times.
+With one non-event per event the partial likelihood collapses to a
+degenerate logistic GAM that `mgcv` fits directly:
+
+```r
+g <- data.frame(time        = seq(0, max(classroom_events$time), length = 50),
+                temperature = sin(seq(0, 2 * pi, length = 50)))
+compare_models_global(
+  classroom_events,
+  models = list(
+    dyadic_only = c(reciprocity_count = "linear",
+                    transitivity_count = "linear"),
+    with_global = c(reciprocity_count = "linear",
+                    temperature       = "global_smooth")),
+  global_covariates = g, seed = 11, k = 5)
+```
+
+Three new effect types reference `global_covariates`:
+
+| Effect type | Smooth | Use |
+|---|---|---|
+| `global_smooth` | `s(x_global)` | generic global covariate |
+| `global_cyclic` | `s(x_global, bs = "cc")` | periodic axes (time-of-day) |
+| `global_time`   | smooth on time itself | recovers residual `g_0(t)` |
+
+Existing effect types (`linear`, `nle`, `tve`, `tvnle`) still work
+on dyadic / node-level stats in the same `models` list, and AIC
+values are directly comparable across all specs because the
+case-control table is reused.
+
+`shift_scale` (default `1`) multiplies the mean inter-event time
+used to set the exponential rate of `H_sr`. Larger values widen
+the shifts and improve identifiability of slow global signals at
+the cost of bias under fast-varying `g_0`. The `global_time` spec
+can produce a degenerate fit on small / uninformative data — when
+this happens the result is `NA` rather than a hard error.
+
+### Recency preprocessing
+
+`transform_recency(delta, half_life = NULL, reference = NULL)`
+maps non-negative inter-event time gaps to bounded weights via
+`exp(-delta / (2 * m))`, with `m` the median of the supplied (or
+reference) gaps. The default median rule sends zero → 1 and the
+median gap → exp(−1/2) ≈ 0.607; an explicit `half_life` overrides
+this. Useful as a preprocessing step for global / exogenous
+covariates fed into `compare_models_global()`.
+
 ## Beyond AIC: coefficient inspection
 
 `compare_models()` reports summary statistics. To inspect the
@@ -146,3 +203,27 @@ correctly and exposes the four effect types through a single API.
 For pre-existing `coxph(pspline(...))` workflows, the Manufacturing
 smooth-effect curves in
 [Real-data analysis](Real-data-analysis) show the equivalent.
+
+## Goodness-of-fit: martingale residuals
+
+`martingale_residuals(event_log, model, ...)` returns per-observation
+residuals from a one-control-per-case partial-likelihood fit:
+
+```r
+res <- martingale_residuals(
+  classroom_events,
+  model = c(reciprocity_count  = "linear",
+            transitivity_count = "linear"),
+  seed = 7)
+plot(res$time, res$residual,
+     col = ifelse(res$role == "case", "red", "grey60"),
+     ylab = "Martingale residual", xlab = "Event time")
+abline(h = 0)
+```
+
+The residual is `M_i = y_i - π_i` where `π_i = exp(η_i) / (exp(η_case) + exp(η_ctrl))`
+is the fitted probability that observation `i` is the case in its
+two-element risk set. Residuals sum to zero within each stratum by
+construction; deviations from the null pattern when plotted against
+time or a covariate signal model miscalibration. Currently supports
+linear-effect specs only.
