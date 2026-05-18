@@ -88,18 +88,61 @@ flips the AIC ranking from count-best to continuous-best, recovering
 Table 3 of the paper. See [Real-data analysis](Real-data-analysis)
 for the numbers.
 
-Two-axis frailty (sender *and* receiver simultaneously) is not
-yet supported: `survival::coxph` caps a fit at one *sparse*
-frailty term and the dense-penalty path segfaults on small
-stratified designs. A future release may dispatch to `coxme::coxme`
-or `mgcv::gam` for that case.
+Two-axis frailty (`random_effects = c("sender", "receiver")`) is
+supported via `coxme::coxme`, which avoids `survival::coxph`'s
+one-sparse-term cap and the dense-penalty segfault. Two-axis fits
+take noticeably longer than single-axis (one `coxme` fit per spec
+typically runs in seconds to a minute on Classroom-sized data); use
+when the model selection requires the full Juozaitienė & Wit
+(2024) actor-heterogeneity correction. Requires the `coxme`
+package (Suggests).
+
+## `compare_models_smooth()`: TVE / NLE / TVNLE effects
+
+Where `compare_models()` fits a *single* coefficient per statistic,
+`compare_models_smooth()` lets each statistic take one of four
+effect types: `linear`, `tve` (time-varying), `nle` (non-linear
+in the covariate), or `tvnle` (jointly time-varying non-linear via
+a tensor product smooth). Implementation follows
+[Boschi, Lerner & Wit (2025)](https://arxiv.org/abs/2509.05289)
+Section 3.3:
+
+```r
+compare_models_smooth(
+  classroom_events,
+  models = list(
+    linear = c(reciprocity_count        = "linear",
+               transitivity_count       = "linear"),
+    nle    = c(reciprocity_time_recent  = "nle",
+               transitivity_time_recent = "nle"),
+    tve    = c(reciprocity_time_recent  = "tve",
+               transitivity_time_recent = "tve"),
+    tvnle  = c(reciprocity_time_recent  = "tvnle",
+               transitivity_time_recent = "tvnle")),
+  seed = 11, k = 5)
+```
+
+Internally each non-linear spec builds an `mgcv::gam` formula with
+the case-vs-control matrix trick:
+
+- `linear` — single column `d_stat = case - control`.
+- `tve`    — `s(.time, by = d_stat)` — smooth in time × difference.
+- `nle`    — `s(stat_mat, by = I_mat)` where `stat_mat = cbind(case, control)` and `I_mat = cbind(1, -1)`.
+- `tvnle`  — `te(time_mat, stat_mat, by = I_mat)` tensor product smooth.
+
+The model is fit by `mgcv::gam(method = "REML")` with the
+degenerate logistic likelihood from Boschi et al. equation 8. AIC
+values are directly comparable across specs because every fit
+shares the same case-control sample.
 
 ## Beyond AIC: coefficient inspection
 
 `compare_models()` reports summary statistics. To inspect the
 coefficients of one chosen specification, draw the case–control
 sample once and fit `survival::coxph` or `glm` directly. For
-smooth functions of timing statistics (the paper's preferred
-parametrisation), use `pspline(stat, df = 4)` terms inside
-`coxph`; the Manufacturing smooth-effect curves in
-[Real-data analysis](Real-data-analysis) are produced this way.
+smooth functions of timing statistics, prefer
+`compare_models_smooth()` (above) — it sets up the matrix design
+correctly and exposes the four effect types through a single API.
+For pre-existing `coxph(pspline(...))` workflows, the Manufacturing
+smooth-effect curves in
+[Real-data analysis](Real-data-analysis) show the equivalent.

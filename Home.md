@@ -4,54 +4,75 @@ An R package for the end-to-end relational event modelling workflow:
 simulation, case–control sampling, endogenous feature engineering,
 model selection, and inference.
 
-`amore` implements a Gillespie-style event simulator with composable
-exogenous, endogenous, and time-varying global covariates, and
-exposes a single **41-statistic endogenous catalogue** — spanning
-the full continuous / ordered / exp-decay / interrupted family
-from [Juozaitienė & Wit (2024, JRSS-A)](https://doi.org/10.1093/jrsssa/qnae132)
-— through both the simulator's inner loop and a parallel post-hoc
-feature engine. Every shared statistic is cross-validated row-by-row
-by a dedicated parity suite. The package ships three real-world REM
-datasets directly (Classroom, Social Evolution, Manufacturing), so
-the documented workflows run on real data out of the box.
+`amore` covers two complementary lines in the relational-event
+literature:
+
+- **Dyadic REMs** with timing/closure variants and actor-heterogeneity
+  corrections (single- and two-axis frailty). The catalogue follows
+  [Juozaitienė & Wit (2024, JRSS-A)](https://doi.org/10.1093/jrsssa/qnae132)
+  — 68 endogenous statistics across six families and seven variant
+  axes (count, binary, exp-decay, time-recent, time-first, ordered,
+  interrupted).
+- **Relational Hyper Event Models (RHEMs)** with set-valued sender /
+  receiver hyperedges, subset-repetition covariates, and smooth
+  effects (time-varying, non-linear, and joint TVNLE via tensor
+  product bases). Implementation follows
+  [Boschi, Lerner & Wit (2025)](https://arxiv.org/abs/2509.05289).
+
+Both engines share the same case–control inference machinery. The
+simulator and the post-hoc feature engine emit row-for-row identical
+columns on shared event logs; a brute-force parity suite verifies
+this on every release.
 
 ## Wiki pages
 
 1. **[Quick start](Quick-start)** — install and a 10-line worked
    example.
-2. **[Simulation](Simulation)** — the five simulator modes, from
-   minimal Gillespie to time-varying global covariates and the
-   τ-leap approximation.
-3. **[Endogenous catalogue](Endogenous-catalogue)** — the 41-stat
-   table, families, and variant axes (count / binary / exp-decay /
-   timing / interrupted / ordered).
+2. **[Simulation](Simulation)** — the five dyadic simulator modes
+   plus the hyperedge simulator for multi-actor meetings.
+3. **[Endogenous catalogue](Endogenous-catalogue)** — the 68-stat
+   dyadic table plus the hyperedge-native subset-repetition family.
 4. **[Estimation](Estimation)** — case–control sampling, the
-   no-intercept binomial-GLM / stratified Cox recipe, and the
-   `compare_models()` helper.
-5. **[Validation experiments](Validation-experiments)** — five
-   end-to-end correctness experiments (linear recovery, smooth
-   recovery, time-varying global, composition, scaling benchmark).
-6. **[Datasets](Datasets)** — the three bundled REM datasets and
+   linear `compare_models()` helper, and `compare_models_smooth()`
+   for time-varying / non-linear / joint TVNLE effects.
+5. **[Hyperedge models](Hyperedge-models)** — the `(I, J, time)`
+   data model, the subset-repetition family, and the hyperedge
+   simulator for undirected meetings.
+6. **[Validation experiments](Validation-experiments)** — five
+   end-to-end correctness experiments on the dyadic engine.
+7. **[Datasets](Datasets)** — the three bundled REM datasets and
    their provenance.
-7. **[Real-data analysis](Real-data-analysis)** — continuous vs
-   interrupted timing, actor random effects, and smooth effect
-   curves.
-8. **[Limitations and roadmap](Limitations-and-roadmap)** —
+8. **[Real-data analysis](Real-data-analysis)** — continuous vs
+   interrupted timing, actor random effects (one- and two-axis),
+   smooth effect curves.
+9. **[Limitations and roadmap](Limitations-and-roadmap)** —
    what works, what is open, and what is next.
 
 ## At a glance
 
-- One-call simulator: `simulate_relational_events()`.
-- Post-hoc feature engine: `compute_endogenous_features()`, with
-  C++ inner loop for count / binary / per-actor statistics.
-- Model comparison: `compare_models()` with AIC; single-axis
-  actor random effects via Gamma frailty.
-- Tested on every shipped dataset; ≥ 2300 unit tests, including a
-  brute-force parity suite between the simulator and the post-hoc
-  engine.
+- **Dyadic simulator**: `simulate_relational_events()` — Gillespie
+  + τ-leap, every catalogue statistic generatable.
+- **Hyperedge simulator**: `simulate_hyperedge_events()` — multi-
+  actor meetings with subset-repetition covariates.
+- **Feature engines**:
+  - `compute_endogenous_features()` — dyadic, with a C++ inner
+    loop covering 46/68 stats (timing / exp-decay / interrupted
+    families).
+  - `compute_hyperedge_features()` — hyperedge-native subset
+    repetition + delegated dyadic stats.
+- **Model comparison**:
+  - `compare_models()` — linear AIC table, optional Gamma frailty
+    (`survival::coxph` for one axis, `coxme::coxme` for two).
+  - `compare_models_smooth()` — GAM with linear / TVE / NLE /
+    TVNLE effect choices per stat.
+- **Tests**: 2,975+ assertions, including a row-for-row parity
+  suite between the dyadic simulator and the post-hoc engine.
 
-## Reference
+## References
 
-Juozaitienė R., Wit E.C. (2024). *It's about time: revisiting
-reciprocity and triadicity in relational event analysis*. Journal
-of the Royal Statistical Society, Series A 188(4), 1246–1262.
+- Juozaitienė R., Wit E.C. (2024). *It's about time: revisiting
+  reciprocity and triadicity in relational event analysis*. JRSS-A
+  188(4), 1246–1262.
+- Boschi M., Lerner J., Wit E.C. (2025). *Beyond Linearity and
+  Time-Homogeneity: Relational Hyper Event Models with Time-Varying
+  Non-Linear Effects*. arXiv:2509.05289.

@@ -5,6 +5,7 @@
 - [Simulation](Simulation)
 - [Endogenous catalogue](Endogenous-catalogue)
 - [Estimation](Estimation)
+- [Hyperedge models](Hyperedge-models)
 - [Validation experiments](Validation-experiments)
 - [Datasets](Datasets)
 - [Real-data analysis](Real-data-analysis)

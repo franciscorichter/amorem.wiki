@@ -2,16 +2,27 @@
 
 ## What the package does well today
 
-- Composable simulation across the three covariate families with
-  correct boundary-aware semantics for time-varying globals.
-- An exact-Gillespie inner loop *plus* a τ-leap approximation
-  for high-rate regimes (see [Validation experiments](Validation-experiments)).
-- The 41-stat endogenous catalogue ([Endogenous catalogue](Endogenous-catalogue)),
-  exposed identically by the simulator and the post-hoc engine and
-  guarded by a brute-force-validated cross-implementation parity
-  suite.
-- Three real-world REM datasets bundled directly with the package
-  ([Datasets](Datasets)).
+- **Dyadic simulator**: composable Gillespie + τ-leap covering the
+  full 68-statistic endogenous catalogue across six families and
+  seven variant axes (count, binary, exp-decay, time-recent,
+  time-first, ordered, interrupted). The simulator and the
+  post-hoc engine are parity-tested row-for-row.
+- **Hyperedge simulator**: `simulate_hyperedge_events()` generates
+  undirected multi-actor meetings under linear models on the
+  subset-repetition family. Output is a `hyperedge_log()`.
+- **Two feature engines**:
+  - `compute_endogenous_features()` (dyadic) with a C++ inner loop
+    covering 46/68 stats (timing, exp-decay, interrupted families).
+  - `compute_hyperedge_features()` (hyperedge) with native
+    activity / subset-repetition, plus delegation to the dyadic
+    catalogue when every row of the log is dyadic.
+- **Model comparison**:
+  - `compare_models()` for linear AIC tables with optional one- or
+    two-axis Gamma frailty (`survival::coxph` / `coxme::coxme`).
+  - `compare_models_smooth()` for `linear` / `tve` / `nle` /
+    `tvnle` effects via `mgcv::gam`.
+- **Bundled datasets**: three real-world REM datasets ship as
+  loadable tables (see [Datasets](Datasets)).
 
 ## Honest limitations
 
@@ -24,17 +35,6 @@ bipartite REMs are less standardised than for one-mode networks;
 users should verify that the statistic they request is meaningful
 in their domain.
 
-### Simulator coverage is one step behind the post-hoc engine
-
-The 12 newest `*_interrupted` count / binary / exp-decay variants
-of the triadic closure families (transitivity, cyclic, sending
-balance, receiving balance) are available via
-`compute_endogenous_features()` but are not yet wired into the
-simulator's inner loop; simulating from a model that includes
-them is therefore not yet possible. The variants used to identify
-the paper's Table 3 specifications (the timing variants) are all
-in place for both engines.
-
 ### No global-effect inference
 
 Because the global multiplier cancels in the partial-likelihood
@@ -42,42 +42,57 @@ ratio, $\beta_g$ is not identifiable from case–control output
 alone. Full-likelihood inference (or auxiliary information such
 as the realised time grid) is required and is not yet provided.
 
-### Single-axis actor random effects only
-
-`compare_models()` accepts `random_effects = "sender"` or
-`"receiver"`, injecting a Gamma `survival::frailty()` term into
-the stratified Cox fit; see [Real-data analysis](Real-data-analysis)
-for the AIC reversal this enables on Classroom. Two-axis frailty
-(sender *and* receiver simultaneously) is blocked by
-`survival::coxph`'s one-sparse-term cap and the dense-penalty
-path's numerical instability on small data; a `coxme`- or
-`mgcv`-backed dispatch is left for a future release.
-
 ### No native time-varying *dyadic* covariates
 
 The global covariate API is piecewise constant in time and shared
 across dyads. Dyad-time grids (e.g. dyad-specific seasonality)
 would require an extended API.
 
-### C++ inner loop is partial
+### C++ inner loop covers 46/68 stats
 
-The post-hoc `compute_endogenous_features()` was the practical
-bottleneck (89 s on the full Manufacturing dataset with ten
-statistics, in pure R). An Rcpp inner loop now covers every count
-/ binary / per-actor statistic plus `recency`, dropping the same
-workload to under one second; the wrapper dispatches
-automatically when every requested statistic is in the supported
-subset. Timing, exp-decay, ordered, and interrupted variants
-still take the pure-R path and remain a roadmap item.
+Count, binary, per-actor, recency, timing (`time_recent` /
+`time_first`), exp-decay, and the 20 `*_interrupted` variants are
+all on the C++ path. The 22 `*_ordered` variants
+(count_ordered / binary_ordered / time_recent_ordered /
+time_first_ordered / exp_decay_ordered, for each of four closure
+families) still take the pure-R path. The dispatch is automatic:
+when every requested stat is in `cpp_supported_stats()`, the C++
+path runs; otherwise the call falls back to pure R.
+
+### Hyperedge simulator is undirected only
+
+`simulate_hyperedge_events()` produces undirected meetings
+(`J = character(0)` on every row). Two-mode directed hyperedges —
+e.g. authors citing papers as in
+[Boschi, Lerner & Wit (2025)](https://arxiv.org/abs/2509.05289)
+Section 5 — can still be **analysed** by building the hyperedge
+log externally and running `compute_hyperedge_features()` +
+`compare_models_smooth()`, but the package does not yet generate
+them. Two-mode hyperedge generation is on the roadmap.
+
+### Computational cost of the hyperedge simulator
+
+The hyperedge simulator enumerates every candidate subset of
+`actors` of size `min_size..max_size`. Per-event cost is
+$O\!\left(\sum_{s=\text{min}}^{\text{max}}\binom{|V|}{s}\right)$.
+Practical for $|V| \le 20$ with `max_size <= 4`.
 
 ## Near-term roadmap
 
-1. Simulator-side generation for the 12 new `*_interrupted` count /
-   binary / exp-decay variants of the triadic closure families
-   (post-hoc support is already in place).
-2. A full-likelihood path for $\beta_g$.
-3. A dyad-time-grid covariate API.
-4. C++ coverage for the timing / exp-decay / ordered / interrupted
-   variants.
-5. Two-axis actor random effects via `coxme::coxme` or
-   `mgcv::gam`.
+1. **Two-mode directed hyperedge simulator** for citation-style
+   data (paper Section 5).
+2. **C++ coverage for the 22 ordered variants** — the last
+   catalogue gap on the C++ side; closes
+   `cpp_supported_stats()` at 68/68.
+3. **Full-likelihood path for $\beta_g$**.
+4. **Dyad-time-grid covariate API** for time-varying dyadic
+   exogenous effects.
+
+## Recently landed
+
+- Two-axis actor random effects via `coxme::coxme` (#56).
+- Smooth-effects (`linear` / `tve` / `nle` / `tvnle`) model
+  comparison via `compare_models_smooth()` (#59).
+- Hyperedge data model + subset-repetition statistics (#62).
+- `compute_hyperedge_features()` engine (#63).
+- Hyperedge simulator for undirected meetings (#64).

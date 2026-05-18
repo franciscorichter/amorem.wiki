@@ -66,8 +66,20 @@ reported as `NA`; the continuous variant becomes the AIC-best by
 184 points over the interrupted variant. Driver:
 `exp_random_effects.R`.
 
-Two-axis frailty (sender *and* receiver simultaneously) is not
-yet supported — see [Limitations and roadmap](Limitations-and-roadmap).
+Two-axis frailty (sender *and* receiver simultaneously) is now
+supported via `random_effects = c("sender", "receiver")`, which
+dispatches to `coxme::coxme()`. On the same Classroom seed, the
+two-axis fit produces a clean AIC table with all three specs
+converging — the count path that failed under single-axis sender
+frailty now fits, and the AIC values are noticeably lower across
+the board because the second random term absorbs additional actor
+heterogeneity:
+
+| Specification | AIC, two-axis RE |
+|---|---:|
+| count | **11,038.2** |
+| continuous | 11,268.2 |
+| interrupted | 11,531.1 |
 
 ## Smooth effect curves
 
