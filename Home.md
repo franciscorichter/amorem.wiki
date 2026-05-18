@@ -56,8 +56,7 @@ this on every release.
   actor meetings with subset-repetition covariates.
 - **Feature engines**:
   - `compute_endogenous_features()` — dyadic, with a C++ inner
-    loop covering 46/68 stats (timing / exp-decay / interrupted
-    families).
+    loop covering the full 68-statistic catalogue.
   - `compute_hyperedge_features()` — hyperedge-native subset
     repetition + delegated dyadic stats.
 - **Model comparison**:

@@ -48,16 +48,15 @@ The global covariate API is piecewise constant in time and shared
 across dyads. Dyad-time grids (e.g. dyad-specific seasonality)
 would require an extended API.
 
-### C++ inner loop covers 46/68 stats
+### C++ inner loop covers the full 68-statistic catalogue
 
-Count, binary, per-actor, recency, timing (`time_recent` /
-`time_first`), exp-decay, and the 20 `*_interrupted` variants are
-all on the C++ path. The 22 `*_ordered` variants
-(count_ordered / binary_ordered / time_recent_ordered /
-time_first_ordered / exp_decay_ordered, for each of four closure
-families) still take the pure-R path. The dispatch is automatic:
-when every requested stat is in `cpp_supported_stats()`, the C++
-path runs; otherwise the call falls back to pure R.
+Every statistic — count / binary / per-actor / recency / timing
+(`time_recent` / `time_first`) / exp-decay / `*_interrupted` /
+`*_ordered` — runs on the C++ path. The R fallback is now only
+needed for non-catalogue computations the caller defines on top
+of the engine. Dispatch is automatic: when every requested stat
+is in `cpp_supported_stats()`, the C++ path runs; otherwise the
+call falls back to pure R.
 
 ### Hyperedge simulator is undirected only
 
@@ -81,11 +80,8 @@ Practical for $|V| \le 20$ with `max_size <= 4`.
 
 1. **Two-mode directed hyperedge simulator** for citation-style
    data (paper Section 5).
-2. **C++ coverage for the 22 ordered variants** — the last
-   catalogue gap on the C++ side; closes
-   `cpp_supported_stats()` at 68/68.
-3. **Full-likelihood path for $\beta_g$**.
-4. **Dyad-time-grid covariate API** for time-varying dyadic
+2. **Full-likelihood path for $\beta_g$**.
+3. **Dyad-time-grid covariate API** for time-varying dyadic
    exogenous effects.
 
 ## Recently landed
@@ -96,3 +92,6 @@ Practical for $|V| \le 20$ with `max_size <= 4`.
 - Hyperedge data model + subset-repetition statistics (#62).
 - `compute_hyperedge_features()` engine (#63).
 - Hyperedge simulator for undirected meetings (#64).
+- C++ count/binary ordered (#66) and timing + exp_decay ordered
+  (#68): `cpp_supported_stats()` covers the full 68-statistic
+  catalogue.
