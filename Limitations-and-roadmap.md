@@ -22,6 +22,12 @@
     two-axis Gamma frailty (`survival::coxph` / `coxme::coxme`).
   - `compare_models_smooth()` for `linear` / `tve` / `nle` /
     `tvnle` effects via `mgcv::gam`.
+  - `compare_models_global()` for global covariate effects
+    (`global_smooth` / `global_cyclic` / `global_time`) via the
+    time-shifted partial likelihood of Lembo et al. (2025).
+- **Diagnostics**: `martingale_residuals()` for case-control fits.
+- **Preprocessing**: `transform_recency()` for bounded recency
+  weights.
 - **Bundled datasets**: three real-world REM datasets ship as
   loadable tables (see [Datasets](Datasets)).
 
@@ -54,6 +60,19 @@ enumerate every candidate subset of the actor universe per
 event. Per-event cost is exponential in the actor count for
 large max sizes; practical for $|V| \le 20$ with `max_size <= 4`.
 
+### `global_time` is numerically fragile on small data
+
+`compare_models_global()`'s `global_time` effect type fits a
+thin-plate smooth on `(t_k, t_k - H_sr)` where `H_sr` is the
+per-dyad time shift. When `shift_scale` is small relative to the
+inter-event spacing, the case and shifted-control times become
+near-collinear and `mgcv::gam` either converges degenerately
+(near-zero smooth variance, AIC ≈ 2) or returns
+`NA/NaN/Inf in foreign function call`. The function catches this
+and returns `NA` for the affected row rather than failing the
+whole call. Workarounds: increase `shift_scale`, try `bs = "cs"`
+shrinkage splines, or switch to `mgcv::bam` for stability.
+
 ## Recently landed
 
 - Two-axis actor random effects via `coxme::coxme` (#56).
@@ -67,3 +86,8 @@ large max sizes; practical for $|V| \le 20$ with `max_size <= 4`.
   catalogue.
 - Two-mode directed hyperedge simulator
   `simulate_directed_hyperedge_events()` (#69).
+- Global covariate effects via the time-shifted partial likelihood
+  of Lembo, Juozaitienė, Vinciotti & Wit (2025):
+  `compare_models_global()` (#70).
+- `transform_recency()` bounded recency-kernel helper (#71).
+- `martingale_residuals()` goodness-of-fit diagnostic (#72).
