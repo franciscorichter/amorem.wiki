@@ -98,12 +98,23 @@ specifications via `compare_models_smooth()` — see
 [Estimation](Estimation). The case–control likelihood used by
 `compare_models_smooth()` matches Boschi et al. (2025) equation 8.
 
-## Limitations
+## Two-mode directed simulator
 
-The current hyperedge simulator handles undirected meetings only.
-Two-mode directed hyperedges (e.g. authors citing papers as in
-the paper's Section 5 empirical application) are not yet generated
-by the simulator but **can be analysed**: build the hyperedge log
-externally, then run `compute_hyperedge_features()` +
-`compare_models_smooth()`. Generative support is on the roadmap;
-see [Limitations and roadmap](Limitations-and-roadmap).
+For citation-style data (Boschi et al. 2025 Section 5), the
+package also ships a two-mode directed simulator with separate
+sender / receiver universes:
+
+```r
+hl <- simulate_directed_hyperedge_events(
+  n_events  = 50,
+  senders   = paste0("author", 1:5),
+  receivers = paste0("paper",  1:5),
+  max_size_I = 2, max_size_J = 2,
+  baseline_rate = 0.3,
+  endogenous_stats   = c("subrep_1_1", "size_I"),
+  endogenous_effects = c(subrep_1_1 = 0.8, size_I = -0.4))
+```
+
+Supported endogenous stats: `"size_I"`, `"size_J"`, `"activity"`,
+`"subrep_<rho>_<l>"`. Output is a `hyperedge_log()` with non-empty
+`I` and `J` on every row.
