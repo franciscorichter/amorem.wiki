@@ -1,47 +1,107 @@
 # Bundled datasets
 
-`amore` ships three real-world REM datasets directly, both as
-tidy event tables loadable via `data(...)` and as their original
-raw sources accessible from `system.file("extdata", ...)`. The
-fourth dataset analysed by Juozaitienė & Wit (2024) — Enron — is
-intentionally not bundled because the only publicly archived
-version is an aggregated daily edge-weight table rather than the
-event-level slice the paper analyses.
+`amore` ships five real-world relational-event datasets directly,
+each as a tidy `(time, sender, receiver, ...)` event table loadable
+via `data(...)`. They span three orders of magnitude in size and
+cover three interaction types — face-to-face contact, phone calls,
+and email / instant messaging.
 
-| Dataset | Event table | Events | Actors | Source |
-|---|---|---:|---:|---|
-| Classroom | `classroom_events` | 691 | 20 | McFarland (2001) |
-| Social Evolution | `social_evolution_calls` | 439 | 54 | Madan et al. (2011) |
-| Manufacturing | `radoslaw_email` | 82,927 | 167 | Michalski et al. (2014) / Network Repository |
+| Dataset | `data(...)` | Events | Actors | Span | Rate (/day) | Interaction |
+|---|---|---:|---:|---:|---:|---|
+| Classroom | `classroom_events` | 691 | 20 | 44 d | 15.8 | face-to-face |
+| Social Evolution | `social_evolution_calls` | 439 | 54 | 42 d | 10.4 | phone calls |
+| Manufacturing | `radoslaw_email` | 82,927 | 167 | 271 d | 305.8 | email |
+| CollegeMsg | `college_msg` | 59,835 | 1,899 | 194 d | 308.9 | instant messages |
+| Email-EU-Core | `email_eu_core` | 12,216 | 89 | 803 d | 15.2 | email |
+
+## Event-rate trace
+
+The bundled datasets are emphatically *non-stationary*: term
+boundaries, weekly cycles, weekends, and bursty episodes all show
+up in the per-bin rate. This is exactly the regime the
+time-varying / global-covariate machinery in
+[Estimation](Estimation) is built for.
+
+![Event-rate trace](figures/datasets-rate.png)
+
+- **Classroom**: two spikes corresponding to the two recorded
+  sessions; otherwise quiet.
+- **Social Evolution**: linear ramp-up — calls accumulate as the
+  recording instrumentation rolls out.
+- **Manufacturing** & **Email-EU-Core**: visible weekly modulation
+  superimposed on a roughly stationary base rate.
+- **CollegeMsg**: front-loaded — student onboarding traffic in the
+  first quarter dominates the entire stream.
+
+## Per-actor activity distributions
+
+Out-degree (events sent) and in-degree (events received), per
+actor, smoothed on a log scale:
+
+![Activity distributions](figures/datasets-degrees.png)
+
+- **Classroom** is bell-shaped on a tight log axis — small
+  homogeneous group.
+- **Social Evolution** and **Email-EU-Core** show moderately
+  heavy tails.
+- **Manufacturing** and **CollegeMsg** are unambiguously
+  heavy-tailed across three orders of magnitude — a small core
+  drives most of the traffic.
+
+These differences matter for inference: the `*_count` family in
+the [Endogenous catalogue](Endogenous-catalogue) absorbs activity
+heterogeneity directly, so heavy-tailed datasets like
+Manufacturing and CollegeMsg make sender / receiver random
+effects (or `compare_models_smooth()` non-linear specs) a near-
+requirement for honest interpretation. See
+[Real-data analysis](Real-data-analysis) for the worked example
+on Classroom (where the AIC ranking flips once sender frailty is
+added).
 
 ## Provenance
 
-- **Classroom** comes from the `networkDynamic` CRAN package.
-- **Social Evolution** comes from the `goldfish` GitHub package.
-- **Manufacturing** comes from Network Repository as the
-  `ia-radoslaw-email` dataset.
+- **Classroom** — `networkDynamic` CRAN package. McFarland (2001).
+- **Social Evolution** — `goldfish` GitHub package. Madan et al.
+  (2011).
+- **Manufacturing** — Network Repository, `ia-radoslaw-email`.
+  Michalski et al. (2014).
+- **CollegeMsg** — SNAP, `CollegeMsg.txt.gz`. Panzarasa, Opsahl &
+  Carley (2009).
+- **Email-EU-Core** — SNAP, `email-Eu-core-temporal-Dept3`.
+  Paranjape, Benson & Leskovec (2017). Self-loops removed.
+
+The fourth dataset analysed by Juozaitienė & Wit (2024) — Enron —
+is intentionally not bundled because the only publicly archived
+version is an aggregated daily edge-weight table rather than the
+event-level slice the paper analyses.
 
 ## Time conventions
 
-Times are normalised to:
-
-- **minutes** (Classroom), and
-- **days since the first event** (Social Evolution, Manufacturing).
-
-The original Unix-epoch timestamps are preserved as a
-`unix_origin` attribute on each event frame:
+Times are normalised to **days since the first event** for every
+dataset except Classroom, which uses **minutes** (its original
+time unit). The original Unix-epoch timestamps are preserved as a
+`unix_origin` attribute on each event frame where the source
+provided them:
 
 ```r
 data(radoslaw_email)
 attr(radoslaw_email, "unix_origin")
+#> [1] "2010-01-02 14:45:35 UTC"
+
+data(college_msg)
+attr(college_msg, "unix_origin")
+#> [1] "2004-04-15 03:02:41 UTC"
 ```
 
 ## Auxiliary objects
 
-- `dist_matrix` — a $56 \times 56$ matrix of inter-state
-  geographic distances, used by Experiment 2 in
+- `classroom_actors`, `social_evolution_actors`,
+  `social_evolution_friendship` — per-actor covariates and the
+  friendship-survey event log accompanying their main event
+  tables.
+- `dist_matrix` — a 56 × 56 matrix of inter-state geographic
+  distances; used by Experiment 2 in
   [Validation experiments](Validation-experiments).
-- `state_codes` — the row/column labels of `dist_matrix`.
 
 ## Citing the datasets
 
@@ -54,7 +114,14 @@ original source in addition to citing `amore`:
 - Madan, A. et al. (2011). *Sensing the "health state" of a
   community.* IEEE Pervasive Computing.
 - Michalski, R. et al. (2014). *Matching organizational structure
-  and social network extracted from email communication.*
+  and social network extracted from email communication.* New
+  Generation Computing 32(3–4), 213–235.
+- Panzarasa, P., Opsahl, T., Carley, K. (2009). *Patterns and
+  dynamics of users' behavior and interaction: Network analysis
+  of an online community.* Journal of the American Society for
+  Information Science and Technology 60(5), 911–932.
+- Paranjape, A., Benson, A.R., Leskovec, J. (2017). *Motifs in
+  temporal networks.* WSDM '17, 601–610.
 - Juozaitienė R., Wit E.C. (2024). *It's about time: revisiting
   reciprocity and triadicity in relational event analysis.*
   JRSS-A 188(4), 1246–1262.
