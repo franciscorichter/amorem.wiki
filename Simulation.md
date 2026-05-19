@@ -107,19 +107,21 @@ simulator call and the recovered β̂ from
 
 ### Statistical equivalence
 
-| Method | β̂ mean | β̂ SD | mean wall-clock (s) |
-|---|---:|---:|---:|
-| Gillespie | 0.613 | 0.050 | 0.37 |
-| τ-leap @ τ = 0.01 | 0.591 | 0.057 | 0.32 |
-| τ-leap @ τ = 0.05 | 0.589 | 0.041 | 0.11 |
-| τ-leap @ τ = 0.20 | 0.590 | 0.066 | 0.11 |
+| Method | β̂ mean | β̂ SD | wall-clock (s) | successes / 15 |
+|---|---:|---:|---:|---:|
+| Gillespie | 0.613 | 0.050 | 0.37 | 15 |
+| τ-leap @ τ = 0.01 | 0.591 | 0.057 | 0.32 | **8** |
+| τ-leap @ τ = 0.05 | 0.589 | 0.041 | 0.11 | 14 |
+| τ-leap @ τ = 0.20 | 0.590 | 0.066 | 0.11 | 15 |
 
-All four methods recover β within ~0.02 of the truth (Gillespie's
-mean of 0.613 sits slightly above, the τ-leap means slightly
-below). At this scale the differences are within Monte Carlo
-noise. **τ-leap is statistically equivalent to Gillespie** on
-the reciprocity-only generator across two orders of magnitude in
-τ.
+On the successful replicates, all four methods recover β within
+~0.02 of the truth (Gillespie's mean of 0.613 sits slightly above,
+the τ-leap means slightly below). At this scale the differences
+are within Monte Carlo noise. **τ-leap with τ ≥ 0.05 is
+statistically equivalent to Gillespie** on the reciprocity-only
+generator while running ≈ 3× faster. τ = 0.01 is too small for
+this regime — only 8 of 15 runs completed within a 30 s timeout
+budget.
 
 ![Recovery by method](figures/sim-methods-recovery.png)
 
