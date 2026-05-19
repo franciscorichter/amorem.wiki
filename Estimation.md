@@ -283,17 +283,3 @@ The within-stratum zero-sum invariant holds to machine precision.
 The loess overlays per role would land on zero under correct
 specification; the visible separation here is consistent with the
 GOF rejection above. Currently linear-effect specs only.
-
----
-
-## Reproducing this page
-
-```sh
-ssh scl@100.83.215.3 \
-  "cd ~/amore-validation && Rscript paper/wiki/experiments/est_demo.R"
-rsync -avz scl@100.83.215.3:~/amore-validation/est-*.png paper/wiki/figures/
-```
-
-Driver: `paper/wiki/experiments/est_demo.R`. Total runtime:
-~2 s for the AIC tables, ~0.1 s for the GOF battery, ~0 s for the
-martingale residuals.
