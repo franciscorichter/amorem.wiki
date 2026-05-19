@@ -67,7 +67,7 @@ compare_models(
 #> 3 interrupted       2   691 -439.6904 883.3809   268.334
 ```
 
-Runtime: **0.3 s** on a Mac Studio (M1 Max).
+Runtime: **0.3 s**.
 
 ![compare_models AIC](figures/est-aic-models.png)
 

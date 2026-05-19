@@ -7,9 +7,6 @@ same template: **property tested**, **experimental design**,
 All driver scripts live under `paper/wiki/experiments/` and are
 re-run on every release of the wiki.
 
-The "heavy" experiments (E2–E4) are run on a Mac Studio (M1 Max,
-64 GB) over Tailscale; E1 and E5 are quick enough for a laptop.
-
 ---
 
 ## E1 — Recovery of a linear endogenous effect
@@ -77,7 +74,6 @@ should scale better for large actor universes.
 `method ∈ {gillespie, tau_leap}` (τ-leap with `tau = 0.05`). Single
 endogenous reciprocity term at β = 0.4. No case-control sampling
 (`n_controls = 0`) so wall-clock isolates the simulator itself.
-Times measured on the Mac Studio.
 
 **Driver.** `experiments/exp4_scaling.R`
 
@@ -152,15 +148,10 @@ in downstream fitting**.
 ## Reproducing the experiments
 
 ```sh
-# Local laptop (E1 + E5, ≈ 10 min)
 Rscript paper/wiki/experiments/exp1_recovery.R
+Rscript paper/wiki/experiments/exp2_smooth.R
+Rscript paper/wiki/experiments/exp4_scaling.R
 Rscript paper/wiki/experiments/exp5_parity.R
-
-# Remote compute (E2 + E3, ≈ 5 min on Mac Studio)
-rsync -avz paper/wiki/experiments/ scl@100.83.215.3:~/amore-validation/
-ssh scl@100.83.215.3 \
-  "cd ~/amore-validation && Rscript exp2_smooth.R && Rscript exp4_scaling.R"
-rsync -avz scl@100.83.215.3:~/amore-validation/*.png paper/wiki/figures/
 ```
 
 All driver scripts use deterministic seeds (master family
