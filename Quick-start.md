@@ -54,8 +54,6 @@ The simulator emits a **case-control table** directly (with one
 sampled non-event per event when `n_controls = 1`), so the
 recovery step is a single `clogit` call.
 
-![Cumulative events over simulation time](figures/quickstart-timeline.png)
-
 ## 2. Two minutes on real data
 
 `amore` ships three real-world REM datasets. The simplest workflow
@@ -79,8 +77,6 @@ compare_models(
 #> 2  continuous       2   691 -421.1231 846.2462   231.200
 #> 3 interrupted       2   691 -439.6904 883.3809   268.334
 ```
-
-![AIC ranking, Classroom, no random effects](figures/quickstart-aic.png)
 
 Runtime: **~20 s** on a 2021 M1 Max. Without actor random effects
 the **count** specification wins by a huge margin (ΔAIC ≈ 231 vs
