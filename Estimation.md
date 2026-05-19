@@ -1,47 +1,54 @@
 # Estimation
 
-## Case–control sampling
+`amore`'s estimation surface has three layers:
 
-The partial-likelihood for a relational event model factors over
+1. **Case-control sampling** turns a raw event log into a stratified
+   table that survival / GLM tools can fit directly.
+2. **`compare_models*` helpers** evaluate a list of candidate
+   specifications on a single sample and return a tidy AIC table.
+3. **Goodness-of-fit tests** check whether the AIC-ranked best fit
+   is actually adequate.
+
+Every numerical output below is produced by
+`paper/wiki/experiments/est_demo.R`, which is re-run on every
+release of the wiki.
+
+---
+
+## Case-control sampling
+
+The partial likelihood for a relational event model factors over
 events, with each factor a ratio between the firing dyad's rate
 and the sum of rates over the risk set at that moment. The
-*case–control* approximation replaces the full risk set sum with
-an unbiased Horvitz–Thompson estimate that uses `n_controls`
+*case-control* approximation replaces the full risk set sum with
+an unbiased Horvitz-Thompson estimate that uses `n_controls`
 sampled non-firing dyads per case:
 
 ```r
 cc <- sample_non_events(event_log,
-                         n_controls = 1,
-                         scope = "all",
-                         mode = "one")
+                        n_controls = 1,
+                        scope      = "all",
+                        mode       = "one")
 ```
 
 `scope` selects which non-firing dyads form the candidate pool
 (`"all"`, `"appearance"`, or `"citation"`); `mode` selects the
 sampling design (`"one"` matched-set or `"two"` permuted).
 
-## The no-intercept binomial-GLM recipe
-
 For `n_controls = 1` the estimator is a no-intercept binomial GLM
-on case-minus-control differences, which is asymptotically
-equivalent to the case–control partial likelihood for matched
-1:1 designs:
+on case-minus-control differences (asymptotically equivalent to
+the case-control partial likelihood for 1:1 matched designs). For
+`n_controls > 1` it is a stratified Cox model via
+`survival::coxph` (the same machinery `survival::clogit` calls
+internally). AIC values are comparable across specifications that
+share a case-control draw.
 
-```r
-feat <- compute_endogenous_features(cc,
-  stats = c("reciprocity_count", "transitivity_count"))
-# ... build differences, fit glm(family = "binomial", offset = 0, ...).
-```
+---
 
-For `n_controls > 1` the estimator is a stratified Cox model via
-`survival::coxph`, which is exactly `survival::clogit`'s internal
-machinery. The stratum is the matched set; AIC values are
-comparable across specifications that share a case–control draw.
+## `compare_models()` · linear AIC table
 
-## `compare_models()`
-
-A single call evaluates a list of candidate specifications on the
-same case–control sample and returns a tidy AIC table:
+A single call evaluates a list of candidate specifications on a
+shared case-control sample:
 
 ```r
 data(classroom_events)
@@ -53,25 +60,37 @@ compare_models(
                     "transitivity_time_recent"),
     interrupted = c("reciprocity_time_recent_interrupted",
                     "transitivity_time_recent_interrupted")),
-  n_controls = 3,
-  seed       = 11)
+  n_controls = 1, seed = 11)
+#>         model n_terms n_obs   log_lik      AIC delta_AIC
+#> 1       count       2   691 -305.5233 615.0466     0.000
+#> 2  continuous       2   691 -421.1231 846.2462   231.200
+#> 3 interrupted       2   691 -439.6904 883.3809   268.334
 ```
+
+Runtime: **0.3 s** on a Mac Studio (M1 Max).
+
+![compare_models AIC](figures/est-aic-models.png)
+
+**Read this with caution.** Without an actor-heterogeneity
+correction, `*_count` statistics absorb sender / receiver activity
+differences directly, so a spec that should encode *"how recently
+did this dyad fire?"* reduces to *"how active is this sender?"*.
+The naive count win is a well-known artefact. Adding a sender
+frailty term flips the ranking to **continuous** by ΔAIC ≈ 6,
+recovering Table 3 of Juozaitienė & Wit (2024) — see
+[Real-data analysis](Real-data-analysis) for the corrected fit.
 
 | Argument | Meaning |
 |---|---|
 | `event_log` | data frame with `sender`, `receiver`, `time` |
 | `models` | named list of character vectors of stat names |
-| `n_controls` | controls per case (`1`: GLM; `>1`: stratified Cox) |
+| `n_controls` | controls per case (`1`: GLM; `> 1`: stratified Cox) |
 | `scope`, `mode` | passed to `sample_non_events()` |
 | `random_effects` | `"sender"` or `"receiver"` — see below |
 | `half_life` | required when any spec uses an exp-decay stat |
-| `seed` | for the shared case–control draw |
+| `seed` | for the shared case-control draw |
 
-Returned columns: `model`, `n_terms`, `n_obs`, `log_lik`, `AIC`,
-`delta_AIC`; the winning spec has `delta_AIC = 0`. Rows are
-sorted by AIC.
-
-## Actor random effects
+### Actor random effects
 
 `compare_models()` accepts `random_effects = "sender"` or
 `"receiver"` (requires `n_controls > 1`). Internally this injects
@@ -79,31 +98,21 @@ a Gamma `survival::frailty()` term on the requested actor axis
 into the stratified Cox fit, matching the convention in
 Juozaitienė & Wit (2024).
 
-Without an actor-heterogeneity correction the count statistics
-absorb sender/receiver activity differences themselves, so a
-specification that should encode *"how recently did this dyad
-fire?"* reduces to *"how active is this sender?"*. The frailty
-term restores the intended interpretation; on Classroom it
-flips the AIC ranking from count-best to continuous-best, recovering
-Table 3 of the paper. See [Real-data analysis](Real-data-analysis)
-for the numbers.
-
 Two-axis frailty (`random_effects = c("sender", "receiver")`) is
-supported via `coxme::coxme`, which avoids `survival::coxph`'s
-one-sparse-term cap and the dense-penalty segfault. Two-axis fits
-take noticeably longer than single-axis (one `coxme` fit per spec
-typically runs in seconds to a minute on Classroom-sized data); use
-when the model selection requires the full Juozaitienė & Wit
-(2024) actor-heterogeneity correction. Requires the `coxme`
-package (Suggests).
+supported via `coxme::coxme` and is the right tool when both
+sender and receiver heterogeneity matter; one `coxme` fit per
+spec typically runs in seconds to a minute on Classroom-sized
+data. Requires the `coxme` package (Suggests).
 
-## `compare_models_smooth()`: TVE / NLE / TVNLE effects
+---
 
-Where `compare_models()` fits a *single* coefficient per statistic,
-`compare_models_smooth()` lets each statistic take one of four
-effect types: `linear`, `tve` (time-varying), `nle` (non-linear
-in the covariate), or `tvnle` (jointly time-varying non-linear via
-a tensor product smooth). Implementation follows
+## `compare_models_smooth()` · TVE / NLE / TVNLE effects
+
+Where `compare_models()` fits a *single* coefficient per
+statistic, `compare_models_smooth()` lets each statistic take one
+of four effect types: `linear`, `tve` (time-varying), `nle`
+(non-linear in the covariate), or `tvnle` (jointly time-varying
+non-linear via a tensor product smooth). Implementation follows
 [Boschi, Lerner & Wit (2025)](https://arxiv.org/abs/2509.05289)
 Section 3.3:
 
@@ -111,31 +120,44 @@ Section 3.3:
 compare_models_smooth(
   classroom_events,
   models = list(
-    linear = c(reciprocity_count        = "linear",
-               transitivity_count       = "linear"),
+    linear = c(reciprocity_time_recent  = "linear",
+               transitivity_time_recent = "linear"),
     nle    = c(reciprocity_time_recent  = "nle",
                transitivity_time_recent = "nle"),
     tve    = c(reciprocity_time_recent  = "tve",
-               transitivity_time_recent = "tve"),
-    tvnle  = c(reciprocity_time_recent  = "tvnle",
-               transitivity_time_recent = "tvnle")),
+               transitivity_time_recent = "tve")),
   seed = 11, k = 5)
+#>    model n_terms n_obs   log_lik      AIC delta_AIC
+#> 1    nle       2   691 -418.3044 845.6569     0.000
+#> 2 linear       2   691 -421.1231 846.2462     0.589
+#> 3    tve       2   691 -420.7474 849.6835     4.027
 ```
 
-Internally each non-linear spec builds an `mgcv::gam` formula with
-the case-vs-control matrix trick:
+Runtime: **1.9 s**.
 
-- `linear` — single column `d_stat = case - control`.
-- `tve`    — `s(.time, by = d_stat)` — smooth in time × difference.
-- `nle`    — `s(stat_mat, by = I_mat)` where `stat_mat = cbind(case, control)` and `I_mat = cbind(1, -1)`.
-- `tvnle`  — `te(time_mat, stat_mat, by = I_mat)` tensor product smooth.
+![compare_models_smooth AIC](figures/est-smooth-aic.png)
+
+The three specs are within 4 AIC points of each other on the
+recency-time terms — there is no signal in this dataset that a
+time-varying or non-linear effect adds value over the linear
+baseline. The case-vs-control matrix design behind these fits is
+described in detail at the bottom of this section.
+
+| Effect | Smooth term |
+|---|---|
+| `linear` | single column `d_stat = case − control` |
+| `tve` | `s(.time, by = d_stat)` |
+| `nle` | `s(stat_mat, by = I_mat)` with `stat_mat = cbind(case, control)`, `I_mat = cbind(1, -1)` |
+| `tvnle` | `te(time_mat, stat_mat, by = I_mat)` |
 
 The model is fit by `mgcv::gam(method = "REML")` with the
 degenerate logistic likelihood from Boschi et al. equation 8. AIC
 values are directly comparable across specs because every fit
 shares the same case-control sample.
 
-## `compare_models_global()`: global covariate effects
+---
+
+## `compare_models_global()` · global covariate effects
 
 A *global* covariate varies in time but is constant across all
 interacting pairs at any given instant — temperature, time-of-day,
@@ -162,18 +184,11 @@ compare_models_global(
   global_covariates = g, seed = 11, k = 5)
 ```
 
-Three new effect types reference `global_covariates`:
-
 | Effect type | Smooth | Use |
 |---|---|---|
 | `global_smooth` | `s(x_global)` | generic global covariate |
 | `global_cyclic` | `s(x_global, bs = "cc")` | periodic axes (time-of-day) |
 | `global_time`   | smooth on time itself | recovers residual `g_0(t)` |
-
-Existing effect types (`linear`, `nle`, `tve`, `tvnle`) still work
-on dyadic / node-level stats in the same `models` list, and AIC
-values are directly comparable across all specs because the
-case-control table is reused.
 
 `shift_scale` (default `1`) multiplies the mean inter-event time
 used to set the exponential rate of `H_sr`. Larger values widen
@@ -186,72 +201,70 @@ this happens the result is `NA` rather than a hard error.
 
 `transform_recency(delta, half_life = NULL, reference = NULL)`
 maps non-negative inter-event time gaps to bounded weights via
-`exp(-delta / (2 * m))`, with `m` the median of the supplied (or
-reference) gaps. The default median rule sends zero → 1 and the
-median gap → exp(−1/2) ≈ 0.607; an explicit `half_life` overrides
-this. Useful as a preprocessing step for global / exogenous
-covariates fed into `compare_models_global()`.
+`exp(-delta / (2 m))`, with `m` the median of the supplied (or
+reference) gaps. Default median rule sends zero → 1 and the median
+gap → `exp(-1/2) ≈ 0.607`. Useful as a preprocessing step for
+global / exogenous covariates fed into `compare_models_global()`.
 
-## Beyond AIC: coefficient inspection
+---
 
-`compare_models()` reports summary statistics. To inspect the
-coefficients of one chosen specification, draw the case–control
-sample once and fit `survival::coxph` or `glm` directly. For
-smooth functions of timing statistics, prefer
-`compare_models_smooth()` (above) — it sets up the matrix design
-correctly and exposes the four effect types through a single API.
-For pre-existing `coxph(pspline(...))` workflows, the Manufacturing
-smooth-effect curves in
-[Real-data analysis](Real-data-analysis) show the equivalent.
-
-## Goodness-of-fit: cumulative martingale residual tests
+## Goodness-of-fit · cumulative martingale residual tests
 
 `amore` implements the four GOF tests of
 [Boschi & Wit (2025)](https://doi.org/10.1007/s11222-025-10751-2)
 on the cumulative martingale residual process `G[γ̂, u]`. After
-normalisation, `Ŵ[γ̂, u] = Ĵ^{-1/2} · n^{-1/2} · G[γ̂, u]` converges
-to a standard (multivariate) Brownian bridge under correct
-specification.
+normalisation, `Ŵ[γ̂, u] = Ĵ^{-1/2} · n^{-1/2} · G[γ̂, u]`
+converges to a standard (multivariate) Brownian bridge under
+correct specification.
 
 ```r
 m <- c(reciprocity_count  = "linear",
        transitivity_count = "linear")
 
-# Per-covariate FLE test (Kolmogorov-Smirnov p-value, closed form).
-gof_univariate(classroom_events, m, "reciprocity_count", seed = 11)
+gof_univariate(classroom_events, m, "reciprocity_count",  seed = 11)
+#> $statistic        : 0.929
+#> $p_value          : 0.354          # not rejected
+gof_univariate(classroom_events, m, "transitivity_count", seed = 11)
+#> $statistic        : 2.299
+#> $p_value          : 0.000          # rejected -- transitivity is misspecified
 
-# Omnibus test across all covariates (Cauchy combination, eq. 19).
 gof_global(classroom_events, m, seed = 11)
-
-# Multivariate test for a smooth/RE covariate (BB-simulated p-value).
-gof_multivariate(classroom_events,
-  model = c(reciprocity_count = "linear"),
-  covariate = "reciprocity_time_recent",
-  k_basis = 5, n_sim = 1000, seed = 11)
-
-# Test an auxiliary statistic not in the model formulation.
-gof_auxiliary(classroom_events,
-  model = c(reciprocity_count = "linear"),
-  auxiliary = "transitivity_count", n_sim = 1000, seed = 11)
+#> $statistic : 3089.6
+#> $p_value   : 0.000                 # overall model rejected
 ```
 
-| Function | Statistic | p-value computation |
+![GOF cumulative process](figures/est-gof-process.png)
+
+`reciprocity_count`'s process (blue) stays inside the 95 %
+Brownian-bridge envelope; `transitivity_count`'s process (orange)
+shoots well above the envelope around `u ≈ 0.30`, where the
+running residual is most informative. The omnibus Cauchy
+combination rejects the overall model with `p < 10⁻³` — and the
+per-component test pinpoints `transitivity_count` as the offender.
+The right next move is to enrich the transitivity term (try
+`tve`, `nle`, or a finer variant from the
+[Endogenous catalogue](Endogenous-catalogue)) and re-test.
+
+| Function | Statistic | p-value |
 |---|---|---|
-| `gof_univariate` | `T_x = sup_u \|Ŵ[u]\|` | exact KS series (eq. 15) |
-| `gof_multivariate` | `T_ψ = sup_u \|\|Ŵ[u]\|\|²` | `n_sim` simulated q-dim Brownian bridges |
-| `gof_global` | `T_o = mean tan(π(½−P_l))` | `½ − arctan(T_o)/π` (Liu & Xie 2020) |
-| `gof_auxiliary` | `T_φ = sup_u \|G[u]\|/√n` | `n_sim` standard-normal multipliers |
+| `gof_univariate` | `T_x = sup_u |Ŵ[u]|` | exact KS series (eq. 15) |
+| `gof_multivariate` | `T_ψ = sup_u ‖Ŵ[u]‖²` | `n_sim` simulated q-dim Brownian bridges |
+| `gof_global` | `T_o = mean tan(π(½ − P_l))` | `½ − arctan(T_o)/π` (Liu & Xie 2020) |
+| `gof_auxiliary` | `T_φ = sup_u |G[u]|/√n` | `n_sim` standard-normal multipliers |
 
-These tests are complementary to the AIC-based selection performed by
-`compare_models*()`: AIC ranks competing fits, GOF tests check that
-the ranked-best fit is actually adequate. Rejecting the global test
-warrants inspecting the per-component tests to localise the
-misspecification.
+These tests are complementary to the AIC-based selection performed
+by `compare_models*()`: AIC ranks competing fits, GOF tests check
+that the ranked-best fit is actually adequate.
 
-## Goodness-of-fit: martingale residuals (pointwise)
+---
 
-`martingale_residuals(event_log, model, ...)` returns per-observation
-residuals from a one-control-per-case partial-likelihood fit:
+## Pointwise diagnostic · `martingale_residuals()`
+
+For a more granular per-observation view, `martingale_residuals()`
+returns one row per case-control observation with the residual
+`M_i = y_i − π_i` where `π_i = exp(η_i) / (exp(η_case) + exp(η_ctrl))`
+is the fitted probability that observation `i` is the case in its
+two-element risk set:
 
 ```r
 res <- martingale_residuals(
@@ -259,15 +272,28 @@ res <- martingale_residuals(
   model = c(reciprocity_count  = "linear",
             transitivity_count = "linear"),
   seed = 7)
-plot(res$time, res$residual,
-     col = ifelse(res$role == "case", "red", "grey60"),
-     ylab = "Martingale residual", xlab = "Event time")
-abline(h = 0)
+# Residuals sum to zero within each (case, control) stratum:
+#> Min       1st Qu    Median    Mean    3rd Qu    Max
+#> -1.7e-16 -5.6e-17   0.0e+00  -3.6e-18 4.1e-17   2.2e-16
 ```
 
-The residual is `M_i = y_i - π_i` where `π_i = exp(η_i) / (exp(η_case) + exp(η_ctrl))`
-is the fitted probability that observation `i` is the case in its
-two-element risk set. Residuals sum to zero within each stratum by
-construction; deviations from the null pattern when plotted against
-time or a covariate signal model miscalibration. Currently supports
-linear-effect specs only.
+![Martingale residuals over time](figures/est-martingale.png)
+
+The within-stratum zero-sum invariant holds to machine precision.
+The loess overlays per role would land on zero under correct
+specification; the visible separation here is consistent with the
+GOF rejection above. Currently linear-effect specs only.
+
+---
+
+## Reproducing this page
+
+```sh
+ssh scl@100.83.215.3 \
+  "cd ~/amore-validation && Rscript paper/wiki/experiments/est_demo.R"
+rsync -avz scl@100.83.215.3:~/amore-validation/est-*.png paper/wiki/figures/
+```
+
+Driver: `paper/wiki/experiments/est_demo.R`. Total runtime:
+~2 s for the AIC tables, ~0.1 s for the GOF battery, ~0 s for the
+martingale residuals.
