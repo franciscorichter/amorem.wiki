@@ -2,41 +2,43 @@
 
 `amore` exposes a single front-door simulator,
 `simulate_relational_events()`, that composes five mechanisms on
-top of a Gillespie-style event-by-event inner loop:
+top of an event-by-event inner loop. Two algorithms drive the loop:
+**Gillespie** (exact, per-event) and **τ-leap** (approximate,
+fixed time slices). The two are compared at the bottom of this
+page.
+
+## The five mechanisms
 
 1. **Minimal Gillespie** — homogeneous baseline rate over all
    admissible dyads.
-2. **Per-dyad contribution logits** — a static $S \times R$
-   matrix of log-rate adjustments (e.g.\ inter-state distances,
-   role similarities).
-3. **Exogenous sender / receiver covariates** — per-actor
-   numeric tables with their effect vectors.
-4. **Endogenous statistics** — any subset of the 41 statistics
-   listed in [Endogenous catalogue](Endogenous-catalogue), updated
-   after each fired event.
+2. **Per-dyad contribution logits** — a static *S × R* matrix of
+   log-rate adjustments (e.g. inter-state distances, role
+   similarities).
+3. **Exogenous sender / receiver covariates** — per-actor numeric
+   tables with their effect vectors.
+4. **Endogenous statistics** — any subset of the catalogue listed
+   in [Endogenous catalogue](Endogenous-catalogue), updated after
+   each fired event.
 5. **Time-varying global covariates** — piecewise-constant
    modifiers tied to an interval grid, advanced with a
    boundary-aware Gillespie scheme.
 
-A τ-leap approximation is available via `method = "tau_leap"`; it
-stabilises at roughly 30× faster than exact Gillespie by
-n_actors = 100. See [Validation experiments](Validation-experiments)
-for the scaling benchmark.
-
-## Per-feature argument map
+### Per-feature argument map
 
 | Feature | Arguments | Notes |
 |---|---|---|
-| Dyad-level contribution | `contribution_logits` | $S \times R$ matrix of log-rate contributions |
+| Dyad-level contribution | `contribution_logits` | *S × R* matrix of log-rate contributions |
 | Static sender / receiver | `sender_covariates`, `sender_effects`, `receiver_covariates`, `receiver_effects` | per-actor tables; effects required |
-| Endogenous | `endogenous_stats`, `endogenous_effects` | any of the 41 stats |
+| Endogenous | `endogenous_stats`, `endogenous_effects` | any stat from the catalogue |
 | Exp-decay half-life | `half_life` | required when any `*_exp_decay` stat is active |
 | Time-varying global | `global_covariates`, `global_effects` | piecewise constant on `time_start` intervals |
 | Case–control output | `n_controls` | ≥ 1 activates stratified output |
 | Algorithm | `method`, `tau` | `"gillespie"` (exact) or `"tau_leap"` |
 | Risk-set rule | `risk` | `"standard"` or `"remove"` |
 
-## The minimal Gillespie path
+## Idiomatic calls
+
+### Minimal Gillespie
 
 ```r
 ev <- simulate_relational_events(
@@ -46,7 +48,7 @@ ev <- simulate_relational_events(
   baseline_rate = 1)
 ```
 
-## Endogenous structure
+### Endogenous structure
 
 ```r
 ev <- simulate_relational_events(
@@ -58,7 +60,7 @@ ev <- simulate_relational_events(
                           transitivity_count = 0.3))
 ```
 
-## Case–control output
+### Case–control output
 
 Set `n_controls = k` to emit a stratified case–control table
 directly: each fired event becomes one *case* row paired with `k`
@@ -75,23 +77,7 @@ cc <- simulate_relational_events(
   n_controls         = 1)
 ```
 
-## τ-leap approximation
-
-```r
-ev <- simulate_relational_events(
-  n_events      = 50000,
-  senders       = paste0("a", 1:100),
-  receivers     = paste0("a", 1:100),
-  baseline_rate = 1,
-  method        = "tau_leap",
-  tau           = 0.05)
-```
-
-The τ-leap path uses Poisson sampling on intervals of size τ; see
-the benchmark in [Validation experiments](Validation-experiments)
-for the scaling crossover with exact Gillespie.
-
-## Time-varying global covariates
+### Time-varying global covariates
 
 ```r
 g <- data.frame(time_start = c(0, 2, 5),
@@ -108,3 +94,65 @@ ev <- simulate_relational_events(
 A boundary-aware Gillespie scheme advances the clock across each
 `time_start` boundary without artificially recording or losing
 events.
+
+---
+
+## Gillespie vs τ-leap
+
+Same scenario in both algorithms: 50-actor network, 2,000 events,
+reciprocity at β = 0.6, one control per case, 15 replicates per
+method. For each replicate we record the wall-clock of the
+simulator call and the recovered β̂ from
+`clogit(event ~ reciprocity_count + strata(stratum))`.
+
+### Statistical equivalence
+
+| Method | β̂ mean | β̂ SD | mean wall-clock (s) |
+|---|---:|---:|---:|
+| Gillespie | 0.613 | 0.050 | 0.37 |
+| τ-leap @ τ = 0.01 | 0.591 | 0.057 | 0.32 |
+| τ-leap @ τ = 0.05 | 0.589 | 0.041 | 0.11 |
+| τ-leap @ τ = 0.20 | 0.590 | 0.066 | 0.11 |
+
+All four methods recover β within ~0.02 of the truth (Gillespie's
+mean of 0.613 sits slightly above, the τ-leap means slightly
+below). At this scale the differences are within Monte Carlo
+noise. **τ-leap is statistically equivalent to Gillespie** on
+the reciprocity-only generator across two orders of magnitude in
+τ.
+
+![Recovery by method](figures/sim-methods-recovery.png)
+
+### Wall-clock cost
+
+τ-leap at τ ≥ 0.05 runs **about 3× faster** than Gillespie at 50
+actors. The crossover grows with the actor universe: in the full
+scaling sweep ([Validation experiments / E3](Validation-experiments)),
+τ-leap is 20×–70× faster than Gillespie at 100 actors.
+
+![Wall-clock by method](figures/sim-methods-time.png)
+
+Driver: `paper/wiki/experiments/sim_methods.R`.
+
+### When to pick which
+
+| Use Gillespie when | Use τ-leap when |
+|---|---|
+| ≤ ~30 actors | ≥ ~50 actors |
+| You need every event to react to every prior event | Bias from intra-step reactions is acceptable |
+| τ-leap returns "no risk dyads" failures (small / dense regimes) | Wall-clock matters and you can verify τ via a small Gillespie run |
+
+A 15-actor sweep on this same scenario was noticeably unstable
+under τ-leap (timeouts and silent failures); the comparison
+above uses 50 actors, where τ-leap is well-behaved. Treat τ as
+a tunable bias / cost knob and validate it once at the start of
+each project.
+
+---
+
+## Related pages
+
+- [Validation experiments](Validation-experiments) — the full
+  wall-clock scaling grid (4 × 5 × 2) and parity tests.
+- [Estimation](Estimation) — how to use the case-control output
+  produced by `n_controls ≥ 1`.
