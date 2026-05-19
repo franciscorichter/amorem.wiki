@@ -283,3 +283,49 @@ The within-stratum zero-sum invariant holds to machine precision.
 The loess overlays per role would land on zero under correct
 specification; the visible separation here is consistent with the
 GOF rejection above. Currently linear-effect specs only.
+
+---
+
+## Coming next · DREAM (Filippi-Mazzola & Wit 2024)
+
+`compare_models_smooth(... = "nle")` fits non-linear effects with
+`mgcv::gam` + a B-spline basis. That works well at Classroom /
+Manufacturing scale, but the spline-basis matrix becomes a memory
+bottleneck once both the actor universe and the number of
+non-linear covariates grow.
+
+[Filippi-Mazzola & Wit (2024, *Social Networks* 79, 25-33)](https://doi.org/10.1016/j.socnet.2024.05.004)
+propose **DREAM** — Deep Relational Event Additive Model. Each
+effect $f_k(x_{srk})$ is fit by an *independent* small feed-forward
+neural network (Neural Additive Model architecture), trained with
+ADAM on the same NCC partial likelihood `amore` already uses (eq. 3
+of the paper = our `n_controls = 1` binomial-GLM path). Uncertainty
+bands come from either a non-parametric bootstrap or a post-hoc
+Gaussian Process regression refit on a small bootstrap sample.
+
+The empirical win:
+
+| Scale | `mgcv::gam` (NLE) | DREAM |
+|---|---|---|
+| 100k events × 1k actors, 10 covariates | ~500 s | ~80 s |
+| 500k events × 5k actors, 4 covariates  | ~600 s | ~50 s |
+| 500k events × 5k actors, ≥ 5 covariates | fails to converge | converges |
+| 100 M citations × 8 M actors (US patents) | not feasible | feasible |
+
+Planned `amore` integration:
+
+```r
+compare_models_dream(
+  event_log, models,
+  hidden     = c(64, 64),    # ANN architecture per covariate
+  activation = "gcu",         # Growing Cosine Unit (paper §A.1)
+  dropout    = 0.1,
+  epochs     = 200,
+  uncertainty = "gpr",        # or "bootstrap"
+  device     = c("cpu","mps","cuda"))
+```
+
+Backend: the `torch` R package (`mlverse`, no Python). Suggests-only
+— users without `torch` keep the `mgcv` path. Output contract
+matches `compare_models_smooth()` so the `gof_*` battery plugs in
+unchanged.
