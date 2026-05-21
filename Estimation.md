@@ -22,10 +22,16 @@ events, with each factor a ratio between the firing dyad's rate
 and the sum of rates over the risk set at that moment. The
 *case-control* approximation replaces the full risk set sum with
 an unbiased Horvitz-Thompson estimate that uses `n_controls`
-sampled non-firing dyads per case:
+sampled non-firing dyads per case.
+
+Throughout this page we use the bundled `classroom_events` log —
+any event log with `time`, `sender`, `receiver` columns will do.
 
 ```r
-cc <- sample_non_events(event_log,
+library(amore)
+data(classroom_events)
+
+cc <- sample_non_events(classroom_events,
                         n_controls = 1,
                         scope      = "all",
                         mode       = "one")

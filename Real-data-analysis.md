@@ -67,6 +67,12 @@ events, 151 actors) with three controls per case:
 data(radoslaw_email)
 re30 <- radoslaw_email[radoslaw_email$time < 30, ]
 re30 <- re30[re30$sender != re30$receiver, ]
+
+stat_names <- c("reciprocity_time_recent",
+                "transitivity_time_recent",
+                "reciprocity_time_recent_interrupted",
+                "transitivity_time_recent_interrupted")
+
 cc   <- sample_non_events(re30, n_controls = 3, seed = 11)
 feat <- compute_endogenous_features(cc, stats = stat_names)
 

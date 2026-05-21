@@ -1,6 +1,6 @@
 # Validation experiments
 
-Four end-to-end experiments stress different correctness properties
+Five end-to-end experiments stress different correctness properties
 of `amore`'s simulator and estimation pipeline. Each follows the
 same template: **property tested**, **experimental design**,
 **driver script**, and the **numerical / graphical outcome**.
@@ -63,7 +63,54 @@ extracts the partial smooth on a 150-point grid.
 
 ---
 
-## E3 — Simulator wall-clock scaling
+## E3 — Sender frailty under activity heterogeneity
+
+**Property tested.** When the data-generating process injects strong
+per-sender activity heterogeneity, a fixed-coefficient `clogit` on
+`reciprocity_count` can absorb the activity gradient into the
+slope — overstating the true reciprocity effect. A Gamma sender
+frailty should absorb the per-sender baseline and recover the
+underlying β.
+
+**Design.** A 20-actor network with sender activity drawn from
+`Gamma(shape = 2, rate = 1)` (max-to-min activity ratio ≈ 5×). True
+`reciprocity_count` β = 0.5, 1,500 events per replicate, three
+controls per case, 10 replicates. Two specs are compared on each
+replicate:
+
+- **naive:** `clogit(event ~ reciprocity_count + strata(stratum))`
+- **+ sender frailty:** `coxph(Surv(rep(1, N), event) ~ reciprocity_count + frailty(sender, "gamma") + strata(stratum))`
+
+**Driver.** `experiments/exp3_frailty.R`
+
+**Result — under-powered as currently specified.**
+
+| Spec | mean β̂ | SD | bias |
+|---|---:|---:|---:|
+| naive clogit | 0.59 | 0.12 | +0.09 |
+| + sender frailty | 0.59 | 0.15 | +0.09 |
+
+Both specifications over-shoot β = 0.5 by the same ~0.09; the
+frailty term does not measurably reduce the bias at this design.
+Two interpretations stand open:
+
+- the bias may be a **finite-sample artefact** of 1,500 events at
+  β = 0.5 (the upper-β replicates of E1 show similar drift);
+- or the synthetic activity range (≈ 5×) is too mild to expose
+  the issue the frailty correction targets — real datasets with
+  100× activity range (Manufacturing, CollegeMsg, see
+  [Real-data-analysis](Real-data-analysis)) do show the
+  correction working as advertised.
+
+The experiment is kept in the validation suite as a placeholder; a
+re-design that pushes the activity range to two orders of magnitude
+and increases `n_events` to 10–20 k is **planned**.
+
+![Frailty estimates](figures/exp3-frailty.png)
+
+---
+
+## E4 — Simulator wall-clock scaling
 
 **Property.** The Gillespie scheme is exact but per-event;
 the τ-leap scheme bundles events into fixed time slices and
@@ -98,7 +145,7 @@ either ran out of risk pairs or τ-leap diverged at the chosen `tau`
 
 ---
 
-## E4 — Simulator / post-hoc engine parity
+## E5 — Simulator / post-hoc engine parity
 
 **Property.** The simulator records each endogenous statistic
 on the fly as it generates events; the post-hoc engine
@@ -150,6 +197,7 @@ in downstream fitting**.
 ```sh
 Rscript paper/wiki/experiments/exp1_recovery.R
 Rscript paper/wiki/experiments/exp2_smooth.R
+Rscript paper/wiki/experiments/exp3_frailty.R
 Rscript paper/wiki/experiments/exp4_scaling.R
 Rscript paper/wiki/experiments/exp5_parity.R
 ```
