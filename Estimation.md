@@ -1,13 +1,21 @@
 # Estimation
 
-`amore`'s estimation surface has three layers:
+`amore`'s estimation surface has these layers:
 
 1. **Case-control sampling** turns a raw event log into a stratified
-   table that survival / GLM tools can fit directly.
-2. **`compare_models*` helpers** evaluate a list of candidate
-   specifications on a single sample and return a tidy AIC table.
-3. **Goodness-of-fit tests** check whether the AIC-ranked best fit
-   is actually adequate.
+   table that survival / GLM tools can fit directly
+   (`sample_non_events()`; `widen_case_control()` reshapes it to the
+   wide case-1-control form).
+2. **`rem()`** — the unified fitter for (already preprocessed)
+   case-control data: a conditional-logit backend for case-k-control
+   designs and a degenerate-logistic backend for case-1-control,
+   with linear / TVE / NLE / TVNLE effects and `summary()` /
+   `coef()` / `plot()` methods.
+3. **`compare_models*` helpers** evaluate a list of candidate
+   specifications on a single sample and return a tidy AIC table
+   (superseded by `rem()`, still supported).
+4. **Goodness-of-fit tests** check whether the selected fit is
+   actually adequate.
 
 Every numerical output below is produced by
 `paper/wiki/experiments/est_demo.R`, which is re-run on every
@@ -48,6 +56,54 @@ the case-control partial likelihood for 1:1 matched designs). For
 `survival::coxph` (the same machinery `survival::clogit` calls
 internally). AIC values are comparable across specifications that
 share a case-control draw.
+
+To compute endogenous covariates for the sampled non-events
+*without* letting them enter the event history, pass the true event
+log as `history_log` to `compute_endogenous_features()` — only rows
+present in `history_log` update the running network state.
+
+---
+
+## `rem()` · unified fitter for preprocessed data
+
+When the covariates have already been computed — e.g. by
+[`eventnet`](https://github.com/juergenlerner/eventnet) or by
+`compute_endogenous_features()` — `rem()` fits the model directly
+from the case-control table, decoupling fitting from feature
+computation. It has two backends:
+
+- **`method = "clogit"`** — conditional logistic regression on a
+  **case-k-control** design (`survival::clogit`). Strata come from
+  `stratum`, or are derived as `cumsum(case == 1)` for the eventnet
+  blocked layout. Linear terms only.
+- **`method = "degenerate"`** — degenerate logistic regression on a
+  **case-1-control** design (`mgcv::gam`), supporting smooth
+  effects. In the formula a bare name is a linear effect; wrap it as
+  `tve(x)`, `nle(x)` or `tvnle(x)` for a time-varying, non-linear,
+  or time-varying-non-linear smooth.
+
+```r
+# case-20-control conditional logit (e.g. an eventnet-preprocessed log)
+fit20 <- rem(IS_OBSERVED ~ individual.activity + dyadic.activity,
+             data = lesmis, method = "clogit", stratum = "EVENT_INTERVAL")
+coef(fit20); summary(fit20)
+
+# case-1-control degenerate logistic with a non-linear effect
+w    <- widen_case_control(lesmis, stratum = "EVENT_INTERVAL")
+fit1 <- rem(~ nle(dyadic.activity), data = w, method = "degenerate")
+plot(fit1)            # the fitted smooth panel
+```
+
+`widen_case_control()` reshapes a long case-(k-)control log into the
+wide `<cov>_ev` / `<cov>_nv` / `d_<cov>` form the degenerate backend
+expects (one row per case). Undirected logs (set-valued senders, no
+receiver column) are supported throughout. Column resolution follows
+the eventnet conventions (`x`, `d_x`, `x_ev`/`x_nv`,
+`transform_x_*`, `transformed_time`).
+
+`rem()` supersedes `compare_models()` / `compare_models_smooth()` /
+`compare_models_global()`, which remain available and are documented
+below.
 
 ---
 

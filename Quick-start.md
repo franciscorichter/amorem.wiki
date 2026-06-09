@@ -52,6 +52,11 @@ The simulator emits a **case-control table** directly (with one
 sampled non-event per event when `n_controls = 1`), so the
 recovery step is a single `clogit` call.
 
+For preprocessed case-control data (e.g. from `eventnet`) the same
+fit, the case-1-control degenerate-logistic variant, and smooth
+(TVE / NLE / TVNLE) effects are all available through one interface,
+`rem()` — see [Estimation](Estimation).
+
 ## Where to go next
 
 | Page | What it covers |

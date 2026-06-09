@@ -40,7 +40,7 @@ into a single API:
 | [Simulation](Simulation) | the five dyadic mechanisms, Gillespie vs τ-leap |
 | [Endogenous catalogue](Endogenous-catalogue) | 68-stat catalogue, the six variant axes side-by-side |
 | [Hyperedge models](Hyperedge-models) | `(I, J, time)` data model + subset repetition + the two simulators |
-| [Estimation](Estimation) | case-control sampling, `compare_models*()`, GOF |
+| [Estimation](Estimation) | case-control sampling, the `rem()` fitter (clogit + degenerate, smooth effects), `compare_models*()`, GOF |
 | [Datasets](Datasets) | five bundled REM datasets with event-rate and degree plots |
 | [Real-data analysis](Real-data-analysis) | sender-frailty flip, smooth effect curves |
 | [Validation experiments](Validation-experiments) | recovery, smooth, scaling, parity |
@@ -48,14 +48,26 @@ into a single API:
 ## At a glance
 
 - **Simulators**: `simulate_relational_events()` (Gillespie +
-  τ-leap), `simulate_hyperedge_events()` and
-  `simulate_directed_hyperedge_events()` for the RHEM stack.
+  τ-leap; `wide = TRUE` emits a ready-to-fit case-1-control table),
+  `simulate_hyperedge_events()`,
+  `simulate_directed_hyperedge_events()`, and
+  `simulate_directed_hyperevents_tvnl()` (directed hyper-events with
+  a time-varying sender effect and a non-linear receiver effect) for
+  the RHEM stack.
 - **Feature engines**: `compute_endogenous_features()` covers the
-  full 68-statistic dyadic catalogue;
-  `compute_hyperedge_features()` covers the hyperedge family.
-- **Model comparison**: `compare_models()` (linear, ± frailty),
-  `compare_models_smooth()` (linear / TVE / NLE / TVNLE),
-  `compare_models_global()` (Lembo et al. global covariates).
+  full 68-statistic dyadic catalogue — and, via `history_log`,
+  computes covariates for sampled non-events *without* letting them
+  pollute the event history; `compute_hyperedge_features()` covers
+  the hyperedge family.
+- **Model fitting**: `rem()` — the unified fitter for preprocessed
+  (e.g. `eventnet`) case-control data, with a conditional-logit
+  backend (case-k-control) and a degenerate-logistic backend
+  (case-1-control) supporting linear / TVE / NLE / TVNLE effects,
+  plus `summary()` / `coef()` / `plot()`. `widen_case_control()`
+  reshapes a long case-control log into the wide form `rem()`
+  expects. The earlier `compare_models()`, `compare_models_smooth()`
+  and `compare_models_global()` remain available (superseded by
+  `rem()`).
 - **GOF**: `gof_univariate()`, `gof_multivariate()`,
   `gof_global()`, `gof_auxiliary()`; plus the pointwise
   `martingale_residuals()`.
