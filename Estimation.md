@@ -49,6 +49,22 @@ cc <- sample_non_events(classroom_events,
 (`"all"`, `"appearance"`, or `"citation"`); `mode` selects the
 sampling design (`"one"` matched-set or `"two"` permuted).
 
+**Risk-set exclusions.** Two further controls keep ineligible dyads out of the
+candidate pool. `exclude_pairs` is a two-column `(sender, receiver)` table of
+dyads that are *structurally* ineligible — e.g. an alien species' native range,
+forbidden transitions, same-department pairs — and are never sampled as
+controls. And under `risk = "remove"`, a dyad firing at the focal event's own
+timestamp is now treated as a concurrent event (not a valid non-event at that
+instant) and excluded from its control pool:
+
+```r
+cc <- sample_non_events(event_log,
+                        scope         = "all",
+                        mode          = "two",
+                        risk          = "remove",          # drops past + concurrent
+                        exclude_pairs = native[, c("species", "region")])
+```
+
 For `n_controls = 1` the estimator is a no-intercept binomial GLM
 on case-minus-control differences (asymptotically equivalent to
 the case-control partial likelihood for 1:1 matched designs). For
@@ -61,6 +77,19 @@ To compute endogenous covariates for the sampled non-events
 *without* letting them enter the event history, pass the true event
 log as `history_log` to `compute_endogenous_features()` — only rows
 present in `history_log` update the running network state.
+
+For set-valued covariates, the `"sender_receivers_set"` statistic returns a
+**list-column**: for each row, the set of receivers the row's sender has reached
+before it (e.g. the regions a species has already invaded). It honours
+`history_log` too, so it is correct for non-events. Downstream, you join it to
+an external lookup to build the actual covariate:
+
+```r
+feats <- compute_endogenous_features(cc, stats = "sender_receivers_set",
+                                     history_log = event_log)
+feats$invaded <- Map(setdiff, feats$sender_receivers_set, native_range(feats$sender))
+feats$dt      <- mapply(min_climatic_diff, feats$invaded, feats$receiver, feats$time)
+```
 
 ---
 
@@ -80,7 +109,10 @@ computation. It has two backends:
   **case-1-control** design (`mgcv::gam`), supporting smooth
   effects. In the formula a bare name is a linear effect; wrap it as
   `tve(x)`, `nle(x)` or `tvnle(x)` for a time-varying, non-linear,
-  or time-varying-non-linear smooth.
+  or time-varying-non-linear smooth, or `re(x)` for an actor (or other
+  grouping) random effect — `s(cbind(x_ev, x_nv), by = c(1, -1), bs = "re")`,
+  the matched event/control random effect (identified when the event and
+  control differ on `x`).
 
 ```r
 # case-20-control conditional logit (e.g. an eventnet-preprocessed log)
@@ -151,6 +183,17 @@ recovering Table 3 of Juozaitienė & Wit (2024) — see
 | `random_effects` | `"sender"` or `"receiver"` — see below |
 | `half_life` | required when any spec uses an exp-decay stat |
 | `seed` | for the shared case-control draw |
+| `keep_fits` | if `TRUE`, attach the fitted models as `attr(result, "fits")` |
+
+All three `compare_models*()` helpers accept `keep_fits = TRUE`, which attaches
+the fitted model objects — one per spec, named by model — as
+`attr(result, "fits")`, so an individual fit can be pulled out for plotting its
+estimated effects:
+
+```r
+res <- compare_models_smooth(event_log, models, keep_fits = TRUE)
+plot(attr(res, "fits")[["nle"]])     # the chosen spec's smooth panel
+```
 
 ### Actor random effects
 
