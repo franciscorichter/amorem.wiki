@@ -1,11 +1,4 @@
-### amore wiki
+### amore
 
-- [Home](Home)
-- [Quick start](Quick-start)
-- [Simulation](Simulation)
-- [Endogenous catalogue](Endogenous-catalogue)
-- [Estimation](Estimation)
-- [Hyperedge models](Hyperedge-models)
-- [Validation experiments](Validation-experiments)
-- [Datasets](Datasets)
-- [Real-data analysis](Real-data-analysis)
+📖 Docs have moved to
+**[franciscorichter.github.io/amore](https://franciscorichter.github.io/amore/)**
