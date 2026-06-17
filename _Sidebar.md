@@ -1,4 +1,4 @@
-### amore
+### amorem
 
 📖 Docs have moved to
-**[franciscorichter.github.io/amore](https://franciscorichter.github.io/amore/)**
+**[franciscorichter.github.io/amorem](https://franciscorichter.github.io/amorem/)**
