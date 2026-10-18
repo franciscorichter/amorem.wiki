@@ -1,3 +1,5 @@
+<p align="center"><img src="figures/logo.png" width="180" alt="amorem logo" /></p>
+
 # 📖 The amorem documentation has moved
 
 This wiki has been replaced by the full documentation site:
